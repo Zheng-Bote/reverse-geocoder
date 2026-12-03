@@ -5,11 +5,26 @@ reverse geocoding library. It unifies multiple reverse geocoding providers
 behind a single facade with fallback strategies, daily quota management,
 dual-language lookups and parallel batch processing.
 
+## Documentation
+
+- [Architecture](docs/ARCHITECTURE.md)
+- [Configuration reference](docs/CONFIGURATION.md)
+- [JSON schemas](docs/JSON.md)
+- [C API](docs/C_API.md)
+- [Photo geotagging CLI](docs/PHOTO_CLI.md)
+- [Changelog](CHANGELOG.md)
+
 ## Layout
 
 ```
 .
 ├── Cargo.toml                 # workspace
+├── README.md
+├── CHANGELOG.md
+├── docs/                      # architecture, configuration, JSON, C API, photo CLI
+├── include/regeocode/         # C API header
+├── examples/python_capi.py    # Python ctypes example
+├── scripts/                   # macOS gexiv2 setup
 └── crates/
     ├── regeocode/             # library
     │   ├── data/countries.json
@@ -99,6 +114,7 @@ The ABI matches the C++ version: `geocoder_new`, `geocoder_free`,
 `geocoder_lookup` and `geocoder_result_free`, with `geocode_result_t`
 (`address_english`, `address_local`, `country_code`, `json_full`, `success`).
 Empty strings are returned as `NULL`, and `success` is `0` on errors.
+See [C API](docs/C_API.md) for memory ownership and examples.
 
 ## Photo geotagging CLI
 
@@ -111,7 +127,9 @@ cargo run -p reverse-geo-batch -- --config re-geocode.ini \
 ```
 
 Flags: `--folder`, `--rekursive`, `--rename`, `--copyright`; the single-lookup
-and `--batch` modes are available as well.
+and `--batch` modes are available as well. See
+[Photo CLI](docs/PHOTO_CLI.md) for the full field list, rename rules and
+language derivation.
 
 Written fields:
 
@@ -168,7 +186,8 @@ The existing fields stay compatible, and the JSON additionally contains full
 
 `info` providers keep their single-request `title`/`summary`/`data` shape. If
 the local language is English (or no country code is available), `local`
-mirrors `english` and no redundant second request is made.
+mirrors `english` and no redundant second request is made. See
+[JSON schemas](docs/JSON.md) for all result shapes.
 
 ## Supported adapters
 
@@ -194,8 +213,9 @@ Country data is based on [mledoze/countries](https://github.com/mledoze/countrie
 
 ## Compatibility notes
 
-- The JSON document shape matches the C++ implementation:
-  `meta` plus `result` (`details` for geocoding, `data` for info providers).
+- The legacy JSON fields match the C++ implementation (`meta` plus `result`;
+  `details` for geocoding, `data` for info providers). Geocoding additionally
+  exposes `meta.languages` and full `result.english`/`result.local` objects.
 - Fallback warning/error messages and the `599` transport error code are
   preserved.
 - Floating point attributes are formatted like C++ `std::to_string(double)`
