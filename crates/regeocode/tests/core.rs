@@ -93,10 +93,61 @@ fn produces_standard_json_document() {
     assert_eq!(json["meta"]["type"], "geocoding");
     assert_eq!(json["meta"]["latitude"], 1.0);
     assert_eq!(json["meta"]["longitude"], 2.0);
+    assert_eq!(json["meta"]["languages"]["default"], "en");
+    assert_eq!(json["meta"]["languages"]["local"], "de");
     assert_eq!(json["result"]["address_english"], "EN en");
     assert_eq!(json["result"]["address_local"], "EN de");
     assert_eq!(json["result"]["country_code"], "DE");
     assert_eq!(json["result"]["details"]["marker"], "1");
+
+    assert_eq!(json["result"]["english"]["language"], "en");
+    assert_eq!(json["result"]["english"]["address"], "EN en");
+    assert_eq!(json["result"]["english"]["country_code"], "DE");
+    assert_eq!(json["result"]["english"]["details"]["marker"], "1");
+    assert_eq!(json["result"]["local"]["language"], "de");
+    assert_eq!(json["result"]["local"]["address"], "EN de");
+    assert_eq!(json["result"]["local"]["country_code"], "DE");
+    assert_eq!(json["result"]["local"]["details"]["marker"], "1");
+}
+
+#[test]
+fn derives_local_language_from_country_code() {
+    struct ChinaEchoAdapter;
+
+    impl Adapter for ChinaEchoAdapter {
+        fn name(&self) -> &str {
+            "china"
+        }
+
+        fn parse_response(&self, response_body: &str) -> regeocode::Result<AddressResult> {
+            Ok(AddressResult {
+                address_english: response_body.to_string(),
+                address_local: response_body.to_string(),
+                country_code: "CN".to_string(),
+                ..Default::default()
+            })
+        }
+    }
+
+    let temp = TempDir::new().unwrap();
+    let mut config = api_config("china", "http://example.org/ok?lang={{ lang }}");
+    config.adapter = "china".to_string();
+
+    let geocoder = ReverseGeocoder::new(
+        HashMap::from([("china".to_string(), config)]),
+        vec![Box::new(ChinaEchoAdapter)],
+        Box::new(RoutingHttpClient),
+        temp.path().join("quota.json"),
+    );
+
+    let json = geocoder
+        .reverse_geocode_json(&Coordinates::new(1.0, 2.0), "china", "")
+        .unwrap();
+
+    assert_eq!(json["meta"]["languages"]["local"], "zh-CN");
+    assert_eq!(json["result"]["english"]["address"], "en");
+    assert_eq!(json["result"]["local"]["language"], "zh-CN");
+    assert_eq!(json["result"]["local"]["address"], "zh-CN");
 }
 
 #[test]

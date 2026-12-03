@@ -61,6 +61,13 @@ impl Coordinates {
     }
 }
 
+/// Internal result of an English + local lookup.
+struct BilingualResult {
+    english: AddressResult,
+    local: AddressResult,
+    local_language: String,
+}
+
 /// Facade that unifies configuration, adapters, quota and HTTP access.
 pub struct ReverseGeocoder {
     configs: HashMap<String, ApiConfig>,
@@ -267,6 +274,38 @@ impl ReverseGeocoder {
             .configs
             .get(api_name)
             .ok_or_else(|| Error::UnknownApi(api_name.to_string()))?;
+        let is_info = config.r#type == "info" || config.r#type == "information";
+
+        let bilingual = self.reverse_geocode_bilingual(coordinates, api_name, user_language)?;
+        if is_info {
+            return Ok(bilingual.local);
+        }
+
+        Ok(AddressResult {
+            address_english: bilingual.english.address_english,
+            address_local: bilingual.local.address_english,
+            raw_json: bilingual.english.raw_json,
+            country_code: bilingual.english.country_code,
+            attributes: bilingual.english.attributes,
+        })
+    }
+
+    /// Performs the English lookup and then the local-language lookup.
+    ///
+    /// The local language is the explicit override when it is a valid language,
+    /// otherwise it is derived from the country code returned by the English
+    /// lookup (e.g. `cn` -> `zh-CN`). If no distinct local language can be
+    /// determined, the English result is reused without a second request.
+    fn reverse_geocode_bilingual(
+        &self,
+        coordinates: &Coordinates,
+        api_name: &str,
+        user_language: &str,
+    ) -> Result<BilingualResult> {
+        let config = self
+            .configs
+            .get(api_name)
+            .ok_or_else(|| Error::UnknownApi(api_name.to_string()))?;
 
         if config.r#type == "info" || config.r#type == "information" {
             let language = if user_language.is_empty() {
@@ -274,36 +313,35 @@ impl ReverseGeocoder {
             } else {
                 user_language
             };
-            return self.reverse_geocode(coordinates, api_name, language);
+            let result = self.reverse_geocode(coordinates, api_name, language)?;
+            return Ok(BilingualResult {
+                english: result.clone(),
+                local: result,
+                local_language: language.to_string(),
+            });
         }
 
         let english = self.reverse_geocode(coordinates, api_name, "en")?;
-        let mut result = AddressResult {
-            address_english: english.address_english,
-            country_code: english.country_code,
-            attributes: english.attributes,
-            ..Default::default()
+
+        let local_language = if !user_language.is_empty() && is_valid_language(user_language) {
+            user_language.to_string()
+        } else if !english.country_code.is_empty() {
+            language_from_country(&english.country_code).to_string()
+        } else {
+            "en".to_string()
         };
 
-        if !user_language.is_empty() {
-            if is_valid_language(user_language) {
-                let local = self.reverse_geocode(coordinates, api_name, user_language)?;
-                result.address_local = local.address_english;
-            } else {
-                result.address_local.clear();
-            }
-            return Ok(result);
-        }
-
-        if !result.country_code.is_empty() {
-            let local_language = language_from_country(&result.country_code);
-            let local = self.reverse_geocode(coordinates, api_name, local_language)?;
-            result.address_local = local.address_english;
+        let local = if local_language == "en" {
+            english.clone()
         } else {
-            result.address_local.clear();
-        }
+            self.reverse_geocode(coordinates, api_name, &local_language)?
+        };
 
-        Ok(result)
+        Ok(BilingualResult {
+            english,
+            local,
+            local_language,
+        })
     }
 
     /// Performs a reverse lookup and returns the standardized JSON document.
@@ -319,37 +357,74 @@ impl ReverseGeocoder {
             .ok_or_else(|| Error::UnknownApi(api_name.to_string()))?;
         let api_type = config.r#type.clone();
 
-        let result =
-            self.reverse_geocode_dual_language(coordinates, api_name, language_override)?;
-
         let mut root = Map::new();
-        root.insert(
-            "meta".to_string(),
-            json!({
-                "api": api_name,
-                "type": api_type,
-                "latitude": coordinates.latitude,
-                "longitude": coordinates.longitude,
-            }),
-        );
 
-        let payload = if api_type == "geocoding" {
-            json!({
-                "address_english": result.address_english,
-                "address_local": result.address_local,
-                "country_code": result.country_code,
-                "details": result.attributes,
-            })
+        if api_type == "geocoding" {
+            let BilingualResult {
+                english,
+                local,
+                local_language,
+            } = self.reverse_geocode_bilingual(coordinates, api_name, language_override)?;
+
+            root.insert(
+                "meta".to_string(),
+                json!({
+                    "api": api_name,
+                    "type": &api_type,
+                    "latitude": coordinates.latitude,
+                    "longitude": coordinates.longitude,
+                    "languages": {
+                        "default": "en",
+                        "local": &local_language,
+                    },
+                }),
+            );
+
+            root.insert(
+                "result".to_string(),
+                json!({
+                    "address_english": &english.address_english,
+                    "address_local": &local.address_english,
+                    "country_code": &english.country_code,
+                    "details": &english.attributes,
+                    "english": {
+                        "language": "en",
+                        "address": &english.address_english,
+                        "country_code": &english.country_code,
+                        "details": &english.attributes,
+                    },
+                    "local": {
+                        "language": &local_language,
+                        "address": &local.address_english,
+                        "country_code": &local.country_code,
+                        "details": &local.attributes,
+                    },
+                }),
+            );
         } else {
-            json!({
-                "title": result.address_english,
-                "summary": result.address_local,
-                "country_code": result.country_code,
-                "data": result.attributes,
-            })
-        };
+            let result =
+                self.reverse_geocode_dual_language(coordinates, api_name, language_override)?;
 
-        root.insert("result".to_string(), payload);
+            root.insert(
+                "meta".to_string(),
+                json!({
+                    "api": api_name,
+                    "type": &api_type,
+                    "latitude": coordinates.latitude,
+                    "longitude": coordinates.longitude,
+                }),
+            );
+            root.insert(
+                "result".to_string(),
+                json!({
+                    "title": result.address_english,
+                    "summary": result.address_local,
+                    "country_code": result.country_code,
+                    "data": result.attributes,
+                }),
+            );
+        }
+
         Ok(Value::Object(root))
     }
 

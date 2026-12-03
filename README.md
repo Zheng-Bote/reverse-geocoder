@@ -119,6 +119,8 @@ Written fields:
 - `Xmp.dc.AddressEnglish`, `Xmp.dc.AddressLocal`, `Xmp.dc.CountryCode`
 - `Xmp.photoshop.Country`, `CountryCode`, `State`, `City`, `Continent`,
   `Cca2`, `Cca3`, `Capital`, `Timezone`, `FlagUnicode`
+- `Xmp.photoshop.CountryLocal`, `StateLocal`, `CityLocal` (from the local
+  reverse-geocoding result; the standard fields stay English)
 - `Iptc.Application2.CountryName`, `ProvinceState`, `City`, `CountryCode`,
   `Copyright`
 - `Exif.Image.Copyright`, `Xmp.dc.rights`, `Xmp.plus.CopyrightOwner`
@@ -126,6 +128,47 @@ Written fields:
 Country tags are filled from the bundled `countries.json` (no network
 request). The timezone tag requires a GeoNames username in the `timezone`
 section; otherwise it is written empty.
+
+## Dual-language results
+
+For `type = geocoding`, the library performs an English lookup first and then a
+local-language lookup based on the returned country code (e.g. `cn` → `zh-CN`).
+The existing fields stay compatible, and the JSON additionally contains full
+`english` and `local` objects:
+
+```json
+{
+  "meta": {
+    "api": "nominatim",
+    "type": "geocoding",
+    "latitude": 48.137,
+    "longitude": 11.576,
+    "languages": { "default": "en", "local": "de" }
+  },
+  "result": {
+    "address_english": "...",
+    "address_local": "...",
+    "country_code": "de",
+    "details": { "...": "English details" },
+    "english": {
+      "language": "en",
+      "address": "...",
+      "country_code": "de",
+      "details": { "...": "English details" }
+    },
+    "local": {
+      "language": "de",
+      "address": "...",
+      "country_code": "de",
+      "details": { "...": "Local details" }
+    }
+  }
+}
+```
+
+`info` providers keep their single-request `title`/`summary`/`data` shape. If
+the local language is English (or no country code is available), `local`
+mirrors `english` and no redundant second request is made.
 
 ## Supported adapters
 
@@ -164,6 +207,9 @@ Country data is based on [mledoze/countries](https://github.com/mledoze/countrie
 - `country` resolves locally from the bundled `countries.json`;
   `country_info` is a no-op stub that always returns an empty result. Neither
   performs a network request. `emoji_flags.json` contributes `flag_unicode`.
+- Geocoding JSON keeps the legacy fields and adds `meta.languages` plus full
+  `result.english` / `result.local` objects. The photo CLI writes the local
+  state/city/country to `StateLocal`/`CityLocal`/`CountryLocal`.
 
 ## License
 

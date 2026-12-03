@@ -318,8 +318,18 @@ fn process_image_file(path: &Path, settings: &Settings) {
                 );
 
                 if let Some(payload) = result.get("result") {
-                    address_english = string_field(payload, "address_english");
-                    address_local = string_field(payload, "address_local");
+                    address_english = payload
+                        .get("english")
+                        .and_then(|english| english.get("address"))
+                        .and_then(Value::as_str)
+                        .map(str::to_string)
+                        .unwrap_or_else(|| string_field(payload, "address_english"));
+                    address_local = payload
+                        .get("local")
+                        .and_then(|local| local.get("address"))
+                        .and_then(Value::as_str)
+                        .map(str::to_string)
+                        .unwrap_or_else(|| string_field(payload, "address_local"));
                     country_code = string_field(payload, "country_code");
 
                     if !country_code.is_empty() {
@@ -331,12 +341,15 @@ fn process_image_file(path: &Path, settings: &Settings) {
                         fill_country_tags_from_local(&metadata, settings, &country_code);
                     }
 
-                    // The C++ code looked at `attributes`, but the JSON document
-                    // stores them under `details`. Accept both (fixes the
-                    // missing state/city tags).
-                    let attributes = payload.get("attributes").or_else(|| payload.get("details"));
+                    // English details use the standard tags. The old JSON
+                    // shape used `attributes`/`details` directly.
+                    let english_attributes = payload
+                        .get("english")
+                        .and_then(|english| english.get("details"))
+                        .or_else(|| payload.get("attributes"))
+                        .or_else(|| payload.get("details"));
 
-                    if let Some(attributes) = attributes {
+                    if let Some(attributes) = english_attributes {
                         if let Some(country) = attributes.get("country").and_then(Value::as_str) {
                             if !metadata.has_tag("Xmp.photoshop.Country") {
                                 set_tag(&metadata, "Xmp.photoshop.Country", country);
@@ -350,6 +363,22 @@ fn process_image_file(path: &Path, settings: &Settings) {
                         if let Some(city) = attributes.get("city").and_then(Value::as_str) {
                             set_tag(&metadata, "Xmp.photoshop.City", city);
                             set_tag(&metadata, "Iptc.Application2.City", city);
+                        }
+                    }
+
+                    // Local details get separate XMP fields.
+                    let local_attributes =
+                        payload.get("local").and_then(|local| local.get("details"));
+
+                    if let Some(attributes) = local_attributes {
+                        if let Some(country) = attributes.get("country").and_then(Value::as_str) {
+                            set_tag(&metadata, "Xmp.photoshop.CountryLocal", country);
+                        }
+                        if let Some(state) = attributes.get("state").and_then(Value::as_str) {
+                            set_tag(&metadata, "Xmp.photoshop.StateLocal", state);
+                        }
+                        if let Some(city) = attributes.get("city").and_then(Value::as_str) {
+                            set_tag(&metadata, "Xmp.photoshop.CityLocal", city);
                         }
                     }
                 }
