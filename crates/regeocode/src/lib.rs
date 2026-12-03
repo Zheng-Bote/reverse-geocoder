@@ -5,6 +5,7 @@
 //! lookups and parallel batch processing.
 
 pub mod adapter;
+pub mod capi;
 pub mod config;
 pub mod core;
 pub mod error;

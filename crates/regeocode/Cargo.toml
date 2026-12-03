@@ -10,6 +10,7 @@ description.workspace = true
 [lib]
 name = "regeocode"
 path = "src/lib.rs"
+crate-type = ["rlib", "cdylib"]
 
 [dependencies]
 serde.workspace = true

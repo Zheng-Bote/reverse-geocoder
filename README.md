@@ -18,9 +18,15 @@ dual-language lookups and parallel batch processing.
     │       ├── config.rs      # INI loader + {{ }} URI templates
     │       ├── quota.rs       # persistent daily quota
     │       ├── http.rs        # HttpClient trait + reqwest impl
+    │       ├── capi.rs        # C ABI (cdylib)
     │       └── adapter/       # one module per provider
     └── regeocode-cli/         # binary `regeocode-cli`
 ```
+
+The crate builds both an `rlib` and a `cdylib`, so the C API artifacts are
+named like the original C++ library: `libregeocode.dylib` (macOS) or
+`libregeocode.so` (Linux). The header lives in
+[`include/regeocode/re_geocode_c_api.h`](include/regeocode/re_geocode_c_api.h).
 
 ## Build and test
 
@@ -65,6 +71,21 @@ cargo run -p regeocode-cli -- --lat 48.137 --lon 11.576 --api nominatim --lang d
 cargo run -p regeocode-cli -- --batch --strategy nominatim
 ```
 
+## C API
+
+```bash
+cargo build --release -p regeocode
+# -> target/release/libregeocode.dylib (macOS) / libregeocode.so (Linux)
+
+python3 examples/python_capi.py --config re-geocode.ini \
+  --lat 48.137154 --lon 11.576124 --api nominatim --lang de
+```
+
+The ABI matches the C++ version: `geocoder_new`, `geocoder_free`,
+`geocoder_lookup` and `geocoder_result_free`, with `geocode_result_t`
+(`address_english`, `address_local`, `country_code`, `json_full`, `success`).
+Empty strings are returned as `NULL`, and `success` is `0` on errors.
+
 ## Supported adapters
 
 | Adapter        | Type      | Description                          |
@@ -93,8 +114,7 @@ The library additionally ships a local `CountryAdapter` backed by the bundled
   preserved.
 - Floating point attributes are formatted like C++ `std::to_string(double)`
   (six decimal places).
-- Not ported yet: the C API (`cdylib`) and the photo geotagging CLI
-  (`reverse_geo_batch`).
+- Not ported yet: the photo geotagging CLI (`reverse_geo_batch`).
 
 ## License
 
