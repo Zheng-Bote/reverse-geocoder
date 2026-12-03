@@ -51,12 +51,13 @@ daily-limit = 1000
 timeout = 10
 type = info
 
-# RestCountries v3.1 was deprecated upstream (v5 requires an API key).
-# If this section is absent, the photo CLI uses the bundled countries.json
-# for continent, country, capital and ISO codes.
+# RestCountries v5 requires an API key (sent as a Bearer token).
+# If the request fails or returns no data, the library falls back to the
+# bundled countries.json (the legacy v3.1 API is deprecated).
 [country_info]
-URI = https://restcountries.com/v3.1/alpha/{{ country_code }}
-API-Key = DE
+URI = https://api.restcountries.com/countries/v5/codes.alpha_2/{{ country_code }}
+API-Key = YOUR_RESTCOUNTRIES_KEY
+Authorization = Bearer {{ apikey }}
 Adapter = country_info
 daily-limit = 1000
 timeout = 10

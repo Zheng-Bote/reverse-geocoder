@@ -1,9 +1,10 @@
 //! Core behaviour tests using in-memory HTTP and a fake adapter.
 
 use std::collections::HashMap;
+use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
-use regeocode::adapter::{Adapter, AddressResult};
+use regeocode::adapter::{Adapter, AddressResult, CountryInfoAdapter};
 use regeocode::{
     ApiConfig, Coordinates, Error, HttpClient, HttpResponse, QuotaManager, ReverseGeocoder,
 };
@@ -58,6 +59,7 @@ fn api_config(name: &str, uri_template: &str) -> ApiConfig {
         r#type: "geocoding".to_string(),
         timeout: 1,
         daily_limit: 0,
+        authorization: None,
     }
 }
 
@@ -225,4 +227,111 @@ fn unlimited_quota_does_not_touch_state_file() {
 
     assert!(quota.try_consume("api", 0));
     assert!(!path.exists());
+}
+
+struct HeaderCapturingClient {
+    seen: Arc<Mutex<Vec<(String, String)>>>,
+}
+
+impl HttpClient for HeaderCapturingClient {
+    fn get(&self, _url: &str, _timeout: Duration) -> regeocode::Result<HttpResponse> {
+        Ok(HttpResponse {
+            status_code: 200,
+            body: "en".to_string(),
+        })
+    }
+
+    fn get_with_headers(
+        &self,
+        url: &str,
+        timeout: Duration,
+        headers: &[(String, String)],
+    ) -> regeocode::Result<HttpResponse> {
+        self.seen
+            .lock()
+            .expect("header lock")
+            .extend_from_slice(headers);
+        self.get(url, timeout)
+    }
+}
+
+#[test]
+fn sends_authorization_header() {
+    let temp = TempDir::new().unwrap();
+    let seen = Arc::new(Mutex::new(Vec::new()));
+
+    let mut config = api_config("auth", "http://example.org/ok?lang={{ lang }}");
+    config.authorization = Some("Bearer {{ apikey }}".to_string());
+
+    let geocoder = ReverseGeocoder::new(
+        HashMap::from([("auth".to_string(), config)]),
+        vec![Box::new(EchoAdapter)],
+        Box::new(HeaderCapturingClient { seen: seen.clone() }),
+        temp.path().join("quota.json"),
+    );
+
+    geocoder
+        .reverse_geocode(&Coordinates::new(1.0, 2.0), "auth", "en")
+        .unwrap();
+
+    let headers = seen.lock().expect("header lock");
+    assert!(headers.contains(&("Authorization".to_string(), "Bearer key".to_string())));
+}
+
+struct StaticHttpClient {
+    status_code: u16,
+    body: &'static str,
+}
+
+impl HttpClient for StaticHttpClient {
+    fn get(&self, _url: &str, _timeout: Duration) -> regeocode::Result<HttpResponse> {
+        Ok(HttpResponse {
+            status_code: self.status_code,
+            body: self.body.to_string(),
+        })
+    }
+}
+
+fn country_info_geocoder(temp: &TempDir, status_code: u16, body: &'static str) -> ReverseGeocoder {
+    let mut config = api_config("country_info", "http://example.org/ok?lang={{ lang }}");
+    config.adapter = "country_info".to_string();
+    config.r#type = "info".to_string();
+    config.api_key = "DE".to_string();
+
+    ReverseGeocoder::new(
+        HashMap::from([("country_info".to_string(), config)]),
+        vec![Box::new(CountryInfoAdapter)],
+        Box::new(StaticHttpClient { status_code, body }),
+        temp.path().join("quota.json"),
+    )
+}
+
+#[test]
+fn country_info_falls_back_to_bundled_data() {
+    let temp = TempDir::new().unwrap();
+    let geocoder = country_info_geocoder(&temp, 200, "{}");
+
+    let result = geocoder
+        .reverse_geocode(&Coordinates::new(1.0, 2.0), "country_info", "en")
+        .unwrap();
+
+    assert_eq!(result.address_local, "Germany");
+    assert_eq!(result.country_code, "DE");
+    assert_eq!(result.attributes["name_common"], "Germany");
+    assert_eq!(result.attributes["continents"], "Europe");
+    assert_eq!(result.attributes["cca3"], "DEU");
+    assert_eq!(result.attributes["capital"], "Berlin");
+}
+
+#[test]
+fn country_info_falls_back_on_http_error() {
+    let temp = TempDir::new().unwrap();
+    let geocoder = country_info_geocoder(&temp, 503, "");
+
+    let result = geocoder
+        .reverse_geocode(&Coordinates::new(1.0, 2.0), "country_info", "en")
+        .unwrap();
+
+    assert_eq!(result.address_local, "Germany");
+    assert_eq!(result.country_code, "DE");
 }

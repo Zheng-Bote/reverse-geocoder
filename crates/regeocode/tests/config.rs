@@ -24,6 +24,7 @@ type = geocoding
 URI = https://example.org/?q={{ latitude }},{{ longitude }}&key={{ apikey }}
 API-Key = "secret"
 Adapter = "google"
+Authorization = Bearer {{ apikey }}
 daily-limit = 100
 type = geocoding
 "#;
@@ -47,9 +48,12 @@ fn parses_ini_into_configuration() {
     // Quotes around adapter names are stripped, quotes around API keys are not.
     assert_eq!(google.adapter, "google");
     assert_eq!(google.api_key, "\"secret\"");
+    assert_eq!(google.authorization.as_deref(), Some("Bearer {{ apikey }}"));
     // Defaults.
     assert_eq!(google.timeout, 10);
     assert_eq!(google.daily_limit, 100);
+
+    assert!(nominatim.authorization.is_none());
 }
 
 #[test]

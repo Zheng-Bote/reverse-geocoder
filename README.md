@@ -64,7 +64,8 @@ type = geocoding
 
 See [`re-geocode.ini.example`](re-geocode.ini.example) for a complete file.
 Template variables are `latitude`, `longitude`, `apikey`, `lang` and
-`country_code`.
+`country_code`. An optional `Authorization` key adds an HTTP header, e.g.
+`Authorization = Bearer {{ apikey }}` for RestCountries v5.
 
 ## CLI
 
@@ -75,6 +76,9 @@ cargo run -p regeocode-cli -- --lat 48.137 --lon 11.576 \
 
 # single provider
 cargo run -p regeocode-cli -- --lat 48.137 --lon 11.576 --api nominatim --lang de
+
+# country lookup (needed for country_info templates)
+cargo run -p regeocode-cli -- --lat 1 --lon 2 --api country_info --country DE
 
 # demo batch
 cargo run -p regeocode-cli -- --batch --strategy nominatim
@@ -118,10 +122,9 @@ Written fields:
   `Copyright`
 - `Exif.Image.Copyright`, `Xmp.dc.rights`, `Xmp.plus.CopyrightOwner`
 
-If `country_info` is not configured (RestCountries v3.1 was deprecated and v5
-requires an API key), the country tags are filled from the bundled
-`countries.json`. The timezone tag requires a GeoNames username in the
-`timezone` section; otherwise it is written empty.
+If `country_info` is not configured, fails, or returns no data, the country
+tags are filled from the bundled `countries.json`. The timezone tag requires a
+GeoNames username in the `timezone` section; otherwise it is written empty.
 
 ## Supported adapters
 
@@ -138,7 +141,7 @@ requires an API key), the country tags are filled from the bundled
 | `tides`        | info      | Tides API                            |
 | `marea_tides`  | info      | Marea tides API                      |
 | `seaweather`   | info      | Stormglass sea weather               |
-| `country_info` | info      | RestCountries (v5 needs a key; v3.1 deprecated) |
+| `country_info` | info      | RestCountries v5 (v3.1 + local fallback) |
 
 The library additionally ships a local `CountryAdapter` backed by the bundled
 `data/countries.json`.
@@ -155,6 +158,9 @@ The library additionally ships a local `CountryAdapter` backed by the bundled
   nonexistent `attributes` key) and uses the valid IPTC datasets
   `CountryName`/`ProvinceState` instead of `Country`/`State`.
 - The gexiv2 wrapper supports both the pre-0.15 and 0.15+ ABIs.
+- `country_info` understands both the legacy RestCountries v3.1 array and the
+  v5 `data.objects` response. If the request fails, returns no data, or the
+  API key is missing, the core falls back to the bundled `countries.json`.
 
 ## License
 

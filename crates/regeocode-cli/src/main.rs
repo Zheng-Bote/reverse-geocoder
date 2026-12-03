@@ -40,6 +40,10 @@ struct Cli {
     #[arg(long, default_value = "")]
     lang: String,
 
+    /// Country code for templates that need it (e.g. country_info)
+    #[arg(long, default_value = "")]
+    country: String,
+
     /// Run a demo batch process
     #[arg(long)]
     batch: bool,
@@ -131,7 +135,8 @@ fn run(cli: Cli) -> regeocode::Result<()> {
         std::process::exit(1);
     }
 
-    let coordinates = Coordinates::new(cli.lat, cli.lon);
+    let mut coordinates = Coordinates::new(cli.lat, cli.lon);
+    coordinates.country_code = cli.country.clone();
     let result = geocoder.reverse_geocode_fallback(&coordinates, &priority_list, &cli.lang);
     println!("{}", dump_pretty(&result));
 

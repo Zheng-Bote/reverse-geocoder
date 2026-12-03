@@ -148,6 +148,50 @@ fn country_info() {
 }
 
 #[test]
+fn country_info_v5() {
+    let result = parse(
+        &CountryInfoAdapter,
+        r#"{"data":{"objects":[{
+            "names": {"common": "Germany", "official": "Federal Republic of Germany"},
+            "codes": {"alpha_2": "DE", "alpha_3": "DEU"},
+            "capitals": [{"name": "Berlin"}],
+            "region": "Europe",
+            "subregion": "Western Europe",
+            "continents": ["Europe"],
+            "currencies": [{"code": "EUR", "name": "Euro", "symbol": "€"}],
+            "flag": {
+                "url_png": "https://flagcdn.com/w320/de.png",
+                "url_svg": "https://flagcdn.com/de.svg",
+                "emoji": "🇩🇪"
+            },
+            "links": {"open_street_maps": "https://www.openstreetmap.org/relation/51477"}
+        }]}}"#,
+    );
+
+    assert_eq!(result.address_english, "Federal Republic of Germany");
+    assert_eq!(result.address_local, "Germany");
+    assert_eq!(result.country_code, "DE");
+    assert_eq!(result.attributes["cca2"], "DE");
+    assert_eq!(result.attributes["cca3"], "DEU");
+    assert_eq!(result.attributes["capital"], "Berlin");
+    assert_eq!(result.attributes["region"], "Europe");
+    assert_eq!(result.attributes["subregion"], "Western Europe");
+    assert_eq!(result.attributes["name_common"], "Germany");
+    assert_eq!(result.attributes["continents"], r#"["Europe"]"#);
+    assert!(result.attributes["currencies"].contains("EUR"));
+    assert_eq!(
+        result.attributes["flag_png"],
+        "https://flagcdn.com/w320/de.png"
+    );
+    assert_eq!(result.attributes["flag_svg"], "https://flagcdn.com/de.svg");
+    assert_eq!(result.attributes["flag_alt"], "🇩🇪");
+    assert_eq!(
+        result.attributes["maps_osm"],
+        "https://www.openstreetmap.org/relation/51477"
+    );
+}
+
+#[test]
 fn tides() {
     let result = parse(
         &TidesAdapter,

@@ -1,12 +1,12 @@
 //! Core reverse geocoding logic: quota handling, fallback and batching.
 
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap};
 use std::path::PathBuf;
 use std::time::Duration;
 
 use serde_json::{json, Map, Value};
 
-use crate::adapter::{Adapter, AddressResult};
+use crate::adapter::{Adapter, AddressResult, CountryAdapter};
 use crate::config::{render_uri, ApiConfig, Configuration};
 use crate::error::{Error, Result};
 use crate::http::HttpClient;
@@ -39,6 +39,12 @@ fn language_from_country(country_code: &str) -> &'static str {
     }
 }
 
+fn result_is_empty(result: &AddressResult) -> bool {
+    result.address_english.is_empty()
+        && result.address_local.is_empty()
+        && result.attributes.values().all(|value| value.is_empty())
+}
+
 /// Geographic coordinates.
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct Coordinates {
@@ -67,6 +73,7 @@ pub struct ReverseGeocoder {
     adapters: HashMap<String, Box<dyn Adapter>>,
     http_client: Box<dyn HttpClient>,
     quota_manager: QuotaManager,
+    country_adapter: CountryAdapter,
 }
 
 impl ReverseGeocoder {
@@ -87,6 +94,7 @@ impl ReverseGeocoder {
             adapters: adapter_map,
             http_client,
             quota_manager: QuotaManager::new(quota_file_path),
+            country_adapter: CountryAdapter::embedded().unwrap_or_default(),
         }
     }
 
@@ -148,18 +156,108 @@ impl ReverseGeocoder {
         });
 
         let url = render_uri(&config.uri_template, &params)?;
+        let headers = match &config.authorization {
+            Some(template) => vec![("Authorization".to_string(), render_uri(template, &params)?)],
+            None => Vec::new(),
+        };
         let timeout = Duration::from_secs(if config.timeout > 0 {
             config.timeout as u64
         } else {
             0
         });
 
-        let response = self.http_client.get(&url, timeout)?;
+        let response = self.http_client.get_with_headers(&url, timeout, &headers)?;
         if !(200..300).contains(&response.status_code) {
+            if let Some(local) = self.local_country_result(config, coordinates) {
+                return Ok(local);
+            }
             return Err(Error::HttpStatus(response.status_code));
         }
 
-        adapter.parse_response(&response.body)
+        match adapter.parse_response(&response.body) {
+            Ok(parsed) => {
+                if result_is_empty(&parsed) {
+                    if let Some(local) = self.local_country_result(config, coordinates) {
+                        return Ok(local);
+                    }
+                }
+                Ok(parsed)
+            }
+            Err(error) => {
+                if let Some(local) = self.local_country_result(config, coordinates) {
+                    return Ok(local);
+                }
+                Err(error)
+            }
+        }
+    }
+
+    /// Fallback for the deprecated RestCountries v3.1 API (or a missing key):
+    /// use the bundled `countries.json` when the adapter is `country_info`.
+    fn local_country_result(
+        &self,
+        config: &ApiConfig,
+        coordinates: &Coordinates,
+    ) -> Option<AddressResult> {
+        if config.adapter != "country_info" {
+            return None;
+        }
+
+        let resolved_code = if coordinates.country_code.is_empty() {
+            config.api_key.as_str()
+        } else {
+            coordinates.country_code.as_str()
+        };
+        if resolved_code.is_empty() {
+            return None;
+        }
+
+        let entry = self.country_adapter.get_country(resolved_code);
+        let object = entry.as_object()?;
+        if object.is_empty() {
+            return None;
+        }
+
+        let get = |key: &str| {
+            object
+                .get(key)
+                .and_then(Value::as_str)
+                .unwrap_or("")
+                .to_string()
+        };
+
+        let name_common = get("name.common");
+        let name_official = get("name.official");
+        let region = get("region");
+
+        let mut attributes = BTreeMap::new();
+        for (key, value) in object {
+            if let Some(text) = value.as_str() {
+                attributes.insert(key.clone(), text.to_string());
+            }
+        }
+        attributes.insert("name_common".to_string(), name_common.clone());
+        attributes.insert("name_official".to_string(), name_official.clone());
+        attributes.insert("continents".to_string(), region);
+
+        let cca2 = get("cca2");
+        let country_code = if cca2.is_empty() {
+            resolved_code.to_uppercase()
+        } else {
+            cca2
+        };
+
+        Some(AddressResult {
+            address_english: if name_official.is_empty() {
+                name_common.clone()
+            } else {
+                name_official
+            },
+            address_local: name_common,
+            raw_json: String::new(),
+            country_code,
+            attributes,
+        })
     }
 
     /// Looks up an address in English and the local language.

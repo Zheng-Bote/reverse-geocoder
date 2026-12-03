@@ -28,6 +28,8 @@ pub struct ApiConfig {
     pub timeout: i64,
     /// Daily request limit. `0` means unlimited.
     pub daily_limit: i64,
+    /// Optional `Authorization` header template, e.g. `Bearer {{ apikey }}`.
+    pub authorization: Option<String>,
 }
 
 /// Result of loading a configuration file.
@@ -114,6 +116,10 @@ impl ConfigLoader {
                 .and_then(|value| value.parse::<i64>().ok())
                 .unwrap_or(0);
 
+            let authorization = section
+                .get("Authorization")
+                .map(|value| strip_quotes(value));
+
             let config = ApiConfig {
                 name: section_name.clone(),
                 uri_template,
@@ -122,6 +128,7 @@ impl ConfigLoader {
                 r#type: api_type,
                 timeout,
                 daily_limit,
+                authorization,
             };
 
             // First section with a given name wins (like `emplace` in C++).

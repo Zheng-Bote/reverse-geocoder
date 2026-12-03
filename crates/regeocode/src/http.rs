@@ -8,7 +8,7 @@
 
 use std::time::Duration;
 
-use crate::error::Result;
+use crate::error::{Error, Result};
 
 /// A minimal HTTP response.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -25,6 +25,20 @@ pub trait HttpClient: Send + Sync {
     ///
     /// A zero timeout means "no timeout" (matching `CURLOPT_TIMEOUT = 0`).
     fn get(&self, url: &str, timeout: Duration) -> Result<HttpResponse>;
+
+    /// Performs a GET request with additional headers.
+    ///
+    /// The default implementation ignores the headers; clients that support
+    /// them (like [`ReqwestHttpClient`]) override this method.
+    fn get_with_headers(
+        &self,
+        url: &str,
+        timeout: Duration,
+        headers: &[(String, String)],
+    ) -> Result<HttpResponse> {
+        let _ = headers;
+        self.get(url, timeout)
+    }
 }
 
 /// Blocking `reqwest` based HTTP client.
@@ -52,9 +66,28 @@ impl Default for ReqwestHttpClient {
 
 impl HttpClient for ReqwestHttpClient {
     fn get(&self, url: &str, timeout: Duration) -> Result<HttpResponse> {
+        self.get_with_headers(url, timeout, &[])
+    }
+
+    fn get_with_headers(
+        &self,
+        url: &str,
+        timeout: Duration,
+        headers: &[(String, String)],
+    ) -> Result<HttpResponse> {
         let mut request = self.client.get(url);
         if !timeout.is_zero() {
             request = request.timeout(timeout);
+        }
+
+        for (name, value) in headers {
+            let header_name = reqwest::header::HeaderName::try_from(name.as_str())
+                .map_err(|error| Error::Config(format!("invalid header name '{name}': {error}")))?;
+            let header_value =
+                reqwest::header::HeaderValue::try_from(value.as_str()).map_err(|error| {
+                    Error::Config(format!("invalid header value for '{name}': {error}"))
+                })?;
+            request = request.header(header_name, header_value);
         }
 
         match request.send() {
