@@ -1,0 +1,31 @@
+[package]
+name = "reverse-geo-batch"
+version.workspace = true
+edition.workspace = true
+license = "GPL-3.0-or-later"
+authors.workspace = true
+repository.workspace = true
+description = "Photo geotagging CLI for the regeocode library (port of reverse_geo.cpp)"
+
+[lib]
+name = "reverse_geo_batch"
+path = "src/lib.rs"
+
+[[bin]]
+name = "reverse-geo-batch"
+path = "src/main.rs"
+
+[build-dependencies]
+pkg-config = "0.3"
+
+[dependencies]
+regeocode = { path = "../regeocode" }
+clap.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+rayon.workspace = true
+chrono.workspace = true
+lru.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true

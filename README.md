@@ -20,7 +20,11 @@ dual-language lookups and parallel batch processing.
     │       ├── http.rs        # HttpClient trait + reqwest impl
     │       ├── capi.rs        # C ABI (cdylib)
     │       └── adapter/       # one module per provider
-    └── regeocode-cli/         # binary `regeocode-cli`
+    ├── regeocode-cli/         # binary `regeocode-cli`
+    └── reverse-geo-batch/     # photo geotagging CLI (GPL)
+        └── src/
+            ├── gexiv2.rs      # minimal gexiv2 FFI wrapper
+            └── geo.rs         # GPS, timestamp and file helpers
 ```
 
 The crate builds both an `rlib` and a `cdylib`, so the C API artifacts are
@@ -30,9 +34,14 @@ named like the original C++ library: `libregeocode.dylib` (macOS) or
 
 ## Build and test
 
+The photo geotagging crate links against gexiv2:
+
+- Linux: `sudo apt install libgexiv2-dev`
+- macOS: `brew install gexiv2 && ./scripts/setup-gexiv2-macos.sh`
+
 ```bash
 cargo build --release
-cargo test
+cargo test --all
 cargo clippy --all-targets -- -D warnings
 ```
 
@@ -86,6 +95,34 @@ The ABI matches the C++ version: `geocoder_new`, `geocoder_free`,
 (`address_english`, `address_local`, `country_code`, `json_full`, `success`).
 Empty strings are returned as `NULL`, and `success` is `0` on errors.
 
+## Photo geotagging CLI
+
+`reverse-geo-batch` ports the C++ `reverse_geo_batch` tool: it reads GPS EXIF
+data, reverse-geocodes it and writes address/country/timezone metadata.
+
+```bash
+cargo run -p reverse-geo-batch -- --config re-geocode.ini \
+  --folder ./photos --rekursive --rename --copyright "© 2026"
+```
+
+Flags: `--folder`, `--rekursive`, `--rename`, `--copyright`; the single-lookup
+and `--batch` modes are available as well.
+
+Written fields:
+
+- `Xmp.dc.title` (from the filename)
+- `Xmp.dc.AddressEnglish`, `Xmp.dc.AddressLocal`, `Xmp.dc.CountryCode`
+- `Xmp.photoshop.Country`, `CountryCode`, `State`, `City`, `Continent`,
+  `Cca2`, `Cca3`, `Capital`, `Timezone`
+- `Iptc.Application2.CountryName`, `ProvinceState`, `City`, `CountryCode`,
+  `Copyright`
+- `Exif.Image.Copyright`, `Xmp.dc.rights`, `Xmp.plus.CopyrightOwner`
+
+If `country_info` is not configured (RestCountries v3.1 was deprecated and v5
+requires an API key), the country tags are filled from the bundled
+`countries.json`. The timezone tag requires a GeoNames username in the
+`timezone` section; otherwise it is written empty.
+
 ## Supported adapters
 
 | Adapter        | Type      | Description                          |
@@ -101,7 +138,7 @@ Empty strings are returned as `NULL`, and `success` is `0` on errors.
 | `tides`        | info      | Tides API                            |
 | `marea_tides`  | info      | Marea tides API                      |
 | `seaweather`   | info      | Stormglass sea weather               |
-| `country_info` | info      | RestCountries                        |
+| `country_info` | info      | RestCountries (v5 needs a key; v3.1 deprecated) |
 
 The library additionally ships a local `CountryAdapter` backed by the bundled
 `data/countries.json`.
@@ -114,8 +151,13 @@ The library additionally ships a local `CountryAdapter` backed by the bundled
   preserved.
 - Floating point attributes are formatted like C++ `std::to_string(double)`
   (six decimal places).
-- Not ported yet: the photo geotagging CLI (`reverse_geo_batch`).
+- The photo CLI reads state/city from `details` (the C++ code looked at the
+  nonexistent `attributes` key) and uses the valid IPTC datasets
+  `CountryName`/`ProvinceState` instead of `Country`/`State`.
+- The gexiv2 wrapper supports both the pre-0.15 and 0.15+ ABIs.
 
 ## License
 
-MIT
+- `regeocode` (library) and `regeocode-cli`: **MIT**
+- `reverse-geo-batch`: **GPL-3.0-or-later**, because gexiv2/Exiv2 are GPL.
+  See [`crates/reverse-geo-batch/LICENSE`](crates/reverse-geo-batch/LICENSE).

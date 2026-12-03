@@ -51,6 +51,9 @@ daily-limit = 1000
 timeout = 10
 type = info
 
+# RestCountries v3.1 was deprecated upstream (v5 requires an API key).
+# If this section is absent, the photo CLI uses the bundled countries.json
+# for continent, country, capital and ISO codes.
 [country_info]
 URI = https://restcountries.com/v3.1/alpha/{{ country_code }}
 API-Key = DE
@@ -59,6 +62,8 @@ daily-limit = 1000
 timeout = 10
 type = info
 
+# Requires a GeoNames username. If absent, the photo CLI writes an empty
+# timezone tag.
 [timezone]
 URI = http://api.geonames.org/timezoneJSON?lat={{ latitude }}&lng={{ longitude }}&username={{ apikey }}
 API-Key = YOUR_KEY

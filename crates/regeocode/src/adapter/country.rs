@@ -61,6 +61,25 @@ impl CountryAdapter {
                         .to_string(),
                 ),
             );
+            entry.insert("cca2".to_string(), Value::String(code.clone()));
+            entry.insert(
+                "cca3".to_string(),
+                Value::String(
+                    item.get("cca3")
+                        .and_then(Value::as_str)
+                        .unwrap_or("")
+                        .to_string(),
+                ),
+            );
+            entry.insert(
+                "subregion".to_string(),
+                Value::String(
+                    item.get("subregion")
+                        .and_then(Value::as_str)
+                        .unwrap_or("")
+                        .to_string(),
+                ),
+            );
 
             let capital = item
                 .get("capital")

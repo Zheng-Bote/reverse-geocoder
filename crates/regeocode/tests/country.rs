@@ -9,6 +9,8 @@ fn embedded_data_contains_expected_countries() {
     let china = adapter.get_country("cn");
     assert_eq!(china["name.common"], "China");
     assert_eq!(china["name.official"], "People's Republic of China");
+    assert_eq!(china["cca2"], "CN");
+    assert_eq!(china["cca3"], "CHN");
     assert_eq!(china["capital"], "Beijing");
     assert_eq!(china["region"], "Asia");
     assert_eq!(china["flag"], "🇨🇳");
