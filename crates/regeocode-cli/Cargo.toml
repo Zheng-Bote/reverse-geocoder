@@ -1,0 +1,18 @@
+[package]
+name = "regeocode-cli"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+description = "Command line interface for the regeocode library"
+
+[[bin]]
+name = "regeocode-cli"
+path = "src/main.rs"
+
+[dependencies]
+regeocode = { path = "../regeocode" }
+clap.workspace = true
+serde.workspace = true
+serde_json.workspace = true

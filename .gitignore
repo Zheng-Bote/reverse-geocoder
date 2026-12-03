@@ -1,0 +1,4 @@
+.aider*
+/target
+**/*.rs.bk
+quota_status.json
