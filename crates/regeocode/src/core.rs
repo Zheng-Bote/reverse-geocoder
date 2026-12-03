@@ -39,12 +39,6 @@ fn language_from_country(country_code: &str) -> &'static str {
     }
 }
 
-fn result_is_empty(result: &AddressResult) -> bool {
-    result.address_english.is_empty()
-        && result.address_local.is_empty()
-        && result.attributes.values().all(|value| value.is_empty())
-}
-
 /// Geographic coordinates.
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct Coordinates {
@@ -129,6 +123,17 @@ impl ReverseGeocoder {
             .get(api_name)
             .ok_or_else(|| Error::UnknownApi(api_name.to_string()))?;
 
+        if config.adapter == "country_info" || config.adapter == "country" {
+            return self
+                .local_country_result(config, coordinates)
+                .ok_or_else(|| {
+                    Error::Config(format!(
+                        "adapter '{}' requires a country code (use --country or set API-Key)",
+                        config.adapter
+                    ))
+                });
+        }
+
         if !self
             .quota_manager
             .try_consume(&config.name, config.daily_limit)
@@ -168,38 +173,20 @@ impl ReverseGeocoder {
 
         let response = self.http_client.get_with_headers(&url, timeout, &headers)?;
         if !(200..300).contains(&response.status_code) {
-            if let Some(local) = self.local_country_result(config, coordinates) {
-                return Ok(local);
-            }
             return Err(Error::HttpStatus(response.status_code));
         }
 
-        match adapter.parse_response(&response.body) {
-            Ok(parsed) => {
-                if result_is_empty(&parsed) {
-                    if let Some(local) = self.local_country_result(config, coordinates) {
-                        return Ok(local);
-                    }
-                }
-                Ok(parsed)
-            }
-            Err(error) => {
-                if let Some(local) = self.local_country_result(config, coordinates) {
-                    return Ok(local);
-                }
-                Err(error)
-            }
-        }
+        adapter.parse_response(&response.body)
     }
 
-    /// Fallback for the deprecated RestCountries v3.1 API (or a missing key):
-    /// use the bundled `countries.json` when the adapter is `country_info`.
+    /// Resolves `country_info` / `country` from the bundled `countries.json`.
+    /// No network request is made: the RestCountries API is no longer used.
     fn local_country_result(
         &self,
         config: &ApiConfig,
         coordinates: &Coordinates,
     ) -> Option<AddressResult> {
-        if config.adapter != "country_info" {
+        if config.adapter != "country_info" && config.adapter != "country" {
             return None;
         }
 

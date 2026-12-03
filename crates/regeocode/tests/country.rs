@@ -14,6 +14,7 @@ fn embedded_data_contains_expected_countries() {
     assert_eq!(china["capital"], "Beijing");
     assert_eq!(china["region"], "Asia");
     assert_eq!(china["flag"], "🇨🇳");
+    assert_eq!(china["flag_unicode"], "U+1F1E8 U+1F1F3");
     assert_eq!(
         china["flag_url"],
         "https://github.com/lipis/flag-icons/blob/main/flags/4x3/cn.svg"
@@ -22,6 +23,7 @@ fn embedded_data_contains_expected_countries() {
     let germany = adapter.get_country("DE");
     assert_eq!(germany["name.common"], "Germany");
     assert_eq!(germany["capital"], "Berlin");
+    assert_eq!(germany["flag_unicode"], "U+1F1E9 U+1F1EA");
     assert_eq!(
         germany["flag_url"],
         "https://github.com/lipis/flag-icons/blob/main/flags/4x3/de.svg"

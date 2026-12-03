@@ -11,9 +11,9 @@ use lru::LruCache;
 use rayon::prelude::*;
 use regeocode::{
     Adapter, BingAdapter, ConfigLoader, Configuration, Coordinates, CountryAdapter,
-    CountryInfoAdapter, GeoNamesTimezoneAdapter, GeoNamesWikipediaAdapter, GoogleAdapter,
-    MareaTidesAdapter, NominatimAdapter, OpenCageAdapter, OpenWeatherAdapter, PollutionAdapter,
-    ReqwestHttpClient, ReverseGeocoder, SeaWeatherAdapter, TidesAdapter,
+    GeoNamesTimezoneAdapter, GeoNamesWikipediaAdapter, GoogleAdapter, MareaTidesAdapter,
+    NominatimAdapter, OpenCageAdapter, OpenWeatherAdapter, PollutionAdapter, ReqwestHttpClient,
+    ReverseGeocoder, SeaWeatherAdapter, TidesAdapter,
 };
 use reverse_geo_batch::geo::{collect_images, get_image_timestamp, parse_exif_gps_to_decimal};
 use reverse_geo_batch::gexiv2::{self, Metadata};
@@ -153,7 +153,6 @@ fn all_adapters() -> Vec<Box<dyn Adapter>> {
         Box::new(GoogleAdapter),
         Box::new(OpenCageAdapter),
         Box::new(BingAdapter),
-        Box::new(CountryInfoAdapter),
         Box::new(GeoNamesTimezoneAdapter),
         Box::new(GeoNamesWikipediaAdapter),
         Box::new(OpenWeatherAdapter),
@@ -326,46 +325,8 @@ fn process_image_file(path: &Path, settings: &Settings) {
                         set_tag(&metadata, "Iptc.Application2.CountryCode", &country_code);
                         set_tag(&metadata, "Xmp.photoshop.CountryCode", &country_code);
 
-                        if settings.geocoder.configs().contains_key("country_info") {
-                            let country_coordinates = Coordinates {
-                                latitude,
-                                longitude,
-                                country_code: country_code.clone(),
-                            };
-                            let country_result = settings.cached_geocode(
-                                &country_coordinates,
-                                &["country_info".to_string()],
-                            );
-
-                            if let Some(data) = country_result
-                                .get("result")
-                                .and_then(|result| result.get("data"))
-                            {
-                                set_tag_from_json(
-                                    &metadata,
-                                    "Xmp.photoshop.Continent",
-                                    data,
-                                    "continents",
-                                );
-                                set_tag_from_json(
-                                    &metadata,
-                                    "Xmp.photoshop.Country",
-                                    data,
-                                    "name_common",
-                                );
-                                set_tag_from_json(&metadata, "Xmp.photoshop.Cca2", data, "cca2");
-                                set_tag_from_json(&metadata, "Xmp.photoshop.Cca3", data, "cca3");
-                                set_tag_from_json(
-                                    &metadata,
-                                    "Xmp.photoshop.Capital",
-                                    data,
-                                    "capital",
-                                );
-                            }
-                        }
-
-                        // RestCountries v3.1 is deprecated (v5 needs an API
-                        // key), so fill missing tags from the bundled data.
+                        // Country tags come from the bundled countries.json;
+                        // no network request is made.
                         fill_country_tags_from_local(&metadata, settings, &country_code);
                     }
 
@@ -473,12 +434,6 @@ fn string_field(value: &Value, key: &str) -> String {
 fn set_tag(metadata: &Metadata, tag: &str, value: &str) {
     if let Err(error) = metadata.set_tag_string(tag, value) {
         eprintln!("  Could not write {tag}: {error}");
-    }
-}
-
-fn set_tag_from_json(metadata: &Metadata, tag: &str, container: &Value, key: &str) {
-    if let Some(value) = container.get(key).and_then(Value::as_str) {
-        set_tag(metadata, tag, value);
     }
 }
 

@@ -92,19 +92,31 @@ impl ConfigLoader {
                 continue;
             }
 
-            let uri_template = section
-                .get("URI")
-                .ok_or_else(|| Error::MissingUri(section_name.clone()))?
-                .clone();
-            let api_key = section
-                .get("API-Key")
-                .ok_or_else(|| Error::MissingApiKey(section_name.clone()))?
-                .clone();
-
             let adapter = section
                 .get("Adapter")
                 .map(|value| strip_quotes(value))
                 .unwrap_or_else(|| section_name.clone());
+
+            // `country_info` / `country` are resolved from the bundled
+            // countries.json and do not need a URI or API key.
+            let is_local_country = adapter == "country_info" || adapter == "country";
+
+            let uri_template = if is_local_country {
+                section.get("URI").cloned().unwrap_or_default()
+            } else {
+                section
+                    .get("URI")
+                    .ok_or_else(|| Error::MissingUri(section_name.clone()))?
+                    .clone()
+            };
+            let api_key = if is_local_country {
+                section.get("API-Key").cloned().unwrap_or_default()
+            } else {
+                section
+                    .get("API-Key")
+                    .ok_or_else(|| Error::MissingApiKey(section_name.clone()))?
+                    .clone()
+            };
 
             let timeout = section
                 .get("timeout")

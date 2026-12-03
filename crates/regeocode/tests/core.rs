@@ -4,7 +4,7 @@ use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
-use regeocode::adapter::{Adapter, AddressResult, CountryInfoAdapter};
+use regeocode::adapter::{Adapter, AddressResult};
 use regeocode::{
     ApiConfig, Coordinates, Error, HttpClient, HttpResponse, QuotaManager, ReverseGeocoder,
 };
@@ -278,38 +278,32 @@ fn sends_authorization_header() {
     assert!(headers.contains(&("Authorization".to_string(), "Bearer key".to_string())));
 }
 
-struct StaticHttpClient {
-    status_code: u16,
-    body: &'static str,
-}
+struct PanickingHttpClient;
 
-impl HttpClient for StaticHttpClient {
+impl HttpClient for PanickingHttpClient {
     fn get(&self, _url: &str, _timeout: Duration) -> regeocode::Result<HttpResponse> {
-        Ok(HttpResponse {
-            status_code: self.status_code,
-            body: self.body.to_string(),
-        })
+        panic!("country_info must not perform HTTP requests");
     }
 }
 
-fn country_info_geocoder(temp: &TempDir, status_code: u16, body: &'static str) -> ReverseGeocoder {
-    let mut config = api_config("country_info", "http://example.org/ok?lang={{ lang }}");
+fn country_info_geocoder(temp: &TempDir, api_key: &str) -> ReverseGeocoder {
+    let mut config = api_config("country_info", "");
     config.adapter = "country_info".to_string();
     config.r#type = "info".to_string();
-    config.api_key = "DE".to_string();
+    config.api_key = api_key.to_string();
 
     ReverseGeocoder::new(
         HashMap::from([("country_info".to_string(), config)]),
-        vec![Box::new(CountryInfoAdapter)],
-        Box::new(StaticHttpClient { status_code, body }),
+        Vec::<Box<dyn Adapter>>::new(),
+        Box::new(PanickingHttpClient),
         temp.path().join("quota.json"),
     )
 }
 
 #[test]
-fn country_info_falls_back_to_bundled_data() {
+fn country_info_uses_bundled_data_without_http() {
     let temp = TempDir::new().unwrap();
-    let geocoder = country_info_geocoder(&temp, 200, "{}");
+    let geocoder = country_info_geocoder(&temp, "DE");
 
     let result = geocoder
         .reverse_geocode(&Coordinates::new(1.0, 2.0), "country_info", "en")
@@ -321,17 +315,29 @@ fn country_info_falls_back_to_bundled_data() {
     assert_eq!(result.attributes["continents"], "Europe");
     assert_eq!(result.attributes["cca3"], "DEU");
     assert_eq!(result.attributes["capital"], "Berlin");
+    assert_eq!(result.attributes["flag_unicode"], "U+1F1E9 U+1F1EA");
 }
 
 #[test]
-fn country_info_falls_back_on_http_error() {
+fn country_info_can_use_coordinates_country_code() {
     let temp = TempDir::new().unwrap();
-    let geocoder = country_info_geocoder(&temp, 503, "");
+    let geocoder = country_info_geocoder(&temp, "");
 
+    let mut coordinates = Coordinates::new(1.0, 2.0);
+    coordinates.country_code = "FR".to_string();
     let result = geocoder
-        .reverse_geocode(&Coordinates::new(1.0, 2.0), "country_info", "en")
+        .reverse_geocode(&coordinates, "country_info", "en")
         .unwrap();
 
-    assert_eq!(result.address_local, "Germany");
-    assert_eq!(result.country_code, "DE");
+    assert_eq!(result.address_local, "France");
+    assert_eq!(result.country_code, "FR");
+}
+
+#[test]
+fn country_info_requires_a_country_code() {
+    let temp = TempDir::new().unwrap();
+    let geocoder = country_info_geocoder(&temp, "");
+
+    let result = geocoder.reverse_geocode(&Coordinates::new(1.0, 2.0), "country_info", "en");
+    assert!(matches!(result, Err(Error::Config(_))));
 }

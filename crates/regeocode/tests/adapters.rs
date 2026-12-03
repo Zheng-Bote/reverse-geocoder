@@ -1,9 +1,9 @@
 //! Provider adapter fixture tests (no network access).
 
 use regeocode::{
-    Adapter, BingAdapter, CountryInfoAdapter, GeoNamesTimezoneAdapter, GeoNamesWikipediaAdapter,
-    GoogleAdapter, MareaTidesAdapter, NominatimAdapter, OpenCageAdapter, OpenWeatherAdapter,
-    PollutionAdapter, SeaWeatherAdapter, TidesAdapter,
+    Adapter, BingAdapter, GeoNamesTimezoneAdapter, GeoNamesWikipediaAdapter, GoogleAdapter,
+    MareaTidesAdapter, NominatimAdapter, OpenCageAdapter, OpenWeatherAdapter, PollutionAdapter,
+    SeaWeatherAdapter, TidesAdapter,
 };
 
 fn parse(adapter: &dyn Adapter, body: &str) -> regeocode::AddressResult {
@@ -114,81 +114,6 @@ fn bing_swallows_invalid_json() {
     let result = parse(&BingAdapter, "not json");
     assert!(result.address_english.is_empty());
     assert_eq!(result.raw_json, "not json");
-}
-
-#[test]
-fn country_info() {
-    let result = parse(
-        &CountryInfoAdapter,
-        r#"[{
-            "name": {"common": "Germany", "official": "Federal Republic of Germany"},
-            "cca2": "DE",
-            "cca3": "DEU",
-            "capital": ["Berlin"],
-            "region": "Europe",
-            "subregion": "Western Europe",
-            "maps": {"openStreetMaps": "https://www.openstreetmap.org/relation/51477"},
-            "continents": ["Europe"],
-            "currencies": {"EUR": {"name": "Euro", "symbol": "€"}},
-            "flags": {"png": "https://flagcdn.com/w320/de.png", "svg": "https://flagcdn.com/de.svg", "alt": "Flag of Germany"}
-        }]"#,
-    );
-
-    assert_eq!(result.address_english, "Federal Republic of Germany");
-    assert_eq!(result.address_local, "Germany");
-    assert_eq!(result.country_code, "DE");
-    assert_eq!(result.attributes["cca3"], "DEU");
-    assert_eq!(result.attributes["capital"], r#"["Berlin"]"#);
-    assert_eq!(result.attributes["name_common"], "Germany");
-    assert_eq!(
-        result.attributes["maps_osm"],
-        "https://www.openstreetmap.org/relation/51477"
-    );
-    assert_eq!(result.attributes["continents"], r#"["Europe"]"#);
-}
-
-#[test]
-fn country_info_v5() {
-    let result = parse(
-        &CountryInfoAdapter,
-        r#"{"data":{"objects":[{
-            "names": {"common": "Germany", "official": "Federal Republic of Germany"},
-            "codes": {"alpha_2": "DE", "alpha_3": "DEU"},
-            "capitals": [{"name": "Berlin"}],
-            "region": "Europe",
-            "subregion": "Western Europe",
-            "continents": ["Europe"],
-            "currencies": [{"code": "EUR", "name": "Euro", "symbol": "€"}],
-            "flag": {
-                "url_png": "https://flagcdn.com/w320/de.png",
-                "url_svg": "https://flagcdn.com/de.svg",
-                "emoji": "🇩🇪"
-            },
-            "links": {"open_street_maps": "https://www.openstreetmap.org/relation/51477"}
-        }]}}"#,
-    );
-
-    assert_eq!(result.address_english, "Federal Republic of Germany");
-    assert_eq!(result.address_local, "Germany");
-    assert_eq!(result.country_code, "DE");
-    assert_eq!(result.attributes["cca2"], "DE");
-    assert_eq!(result.attributes["cca3"], "DEU");
-    assert_eq!(result.attributes["capital"], "Berlin");
-    assert_eq!(result.attributes["region"], "Europe");
-    assert_eq!(result.attributes["subregion"], "Western Europe");
-    assert_eq!(result.attributes["name_common"], "Germany");
-    assert_eq!(result.attributes["continents"], r#"["Europe"]"#);
-    assert!(result.attributes["currencies"].contains("EUR"));
-    assert_eq!(
-        result.attributes["flag_png"],
-        "https://flagcdn.com/w320/de.png"
-    );
-    assert_eq!(result.attributes["flag_svg"], "https://flagcdn.com/de.svg");
-    assert_eq!(result.attributes["flag_alt"], "🇩🇪");
-    assert_eq!(
-        result.attributes["maps_osm"],
-        "https://www.openstreetmap.org/relation/51477"
-    );
 }
 
 #[test]
@@ -358,7 +283,6 @@ fn adapters_report_their_names() {
     assert_eq!(GoogleAdapter.name(), "google");
     assert_eq!(OpenCageAdapter.name(), "opencage");
     assert_eq!(BingAdapter.name(), "bing");
-    assert_eq!(CountryInfoAdapter.name(), "country_info");
     assert_eq!(TidesAdapter.name(), "tides");
     assert_eq!(MareaTidesAdapter.name(), "marea_tides");
     assert_eq!(OpenWeatherAdapter.name(), "openweather");

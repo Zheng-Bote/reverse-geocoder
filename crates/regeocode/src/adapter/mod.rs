@@ -12,7 +12,6 @@ use crate::error::Result;
 
 pub mod bing;
 pub mod country;
-pub mod country_info;
 pub mod geonames_timezone;
 pub mod geonames_wikipedia;
 pub mod google;
@@ -26,7 +25,6 @@ pub mod tides;
 
 pub use bing::BingAdapter;
 pub use country::CountryAdapter;
-pub use country_info::CountryInfoAdapter;
 pub use geonames_timezone::GeoNamesTimezoneAdapter;
 pub use geonames_wikipedia::GeoNamesWikipediaAdapter;
 pub use google::GoogleAdapter;
@@ -69,15 +67,6 @@ pub(crate) fn get_string_safe(value: &Value, key: &str) -> String {
         .and_then(Value::as_str)
         .unwrap_or("")
         .to_string()
-}
-
-/// Returns the value for `key` as a string, dumping arrays/objects as JSON.
-pub(crate) fn get_stringified_safe(value: &Value, key: &str) -> String {
-    match value.get(key) {
-        Some(Value::String(text)) => text.clone(),
-        Some(other) => other.to_string(),
-        None => String::new(),
-    }
 }
 
 /// Formats a floating point number like C++ `std::to_string(double)`.

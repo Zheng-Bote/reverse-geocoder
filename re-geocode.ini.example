@@ -51,16 +51,12 @@ daily-limit = 1000
 timeout = 10
 type = info
 
-# RestCountries v5 requires an API key (sent as a Bearer token).
-# If the request fails or returns no data, the library falls back to the
-# bundled countries.json (the legacy v3.1 API is deprecated).
+# Local country data from the bundled countries.json (no network request).
+# The country code comes from --country (CLI) or Coordinates.country_code;
+# API-Key can optionally hold a default country code.
 [country_info]
-URI = https://api.restcountries.com/countries/v5/codes.alpha_2/{{ country_code }}
-API-Key = YOUR_RESTCOUNTRIES_KEY
-Authorization = Bearer {{ apikey }}
+# API-Key = DE
 Adapter = country_info
-daily-limit = 1000
-timeout = 10
 type = info
 
 # Requires a GeoNames username. If absent, the photo CLI writes an empty

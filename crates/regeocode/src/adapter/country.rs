@@ -23,7 +23,9 @@ impl CountryAdapter {
 
     /// Loads the country data bundled with the crate.
     pub fn embedded() -> Result<Self> {
-        Self::from_json_str(include_str!("../../data/countries.json"))
+        let mut adapter = Self::from_json_str(include_str!("../../data/countries.json"))?;
+        adapter.apply_emoji_flags(include_str!("../../data/emoji_flags.json"))?;
+        Ok(adapter)
     }
 
     /// Parses country data from a JSON string.
@@ -130,5 +132,39 @@ impl CountryAdapter {
             .get(&target)
             .cloned()
             .unwrap_or_else(|| Value::Object(Map::new()))
+    }
+
+    fn apply_emoji_flags(&mut self, contents: &str) -> Result<()> {
+        let flags: HashMap<String, Value> = serde_json::from_str(contents)?;
+
+        for (code, value) in flags {
+            let code = code.to_uppercase();
+            let Some(entry) = self.indexed_data.get_mut(&code) else {
+                continue;
+            };
+            let Some(object) = entry.as_object_mut() else {
+                continue;
+            };
+
+            if let Some(unicode) = value.get("emojiUnicode").and_then(Value::as_str) {
+                object.insert(
+                    "flag_unicode".to_string(),
+                    Value::String(unicode.to_string()),
+                );
+            }
+
+            let flag_missing = object
+                .get("flag")
+                .and_then(Value::as_str)
+                .unwrap_or("")
+                .is_empty();
+            if flag_missing {
+                if let Some(emoji) = value.get("emoji").and_then(Value::as_str) {
+                    object.insert("flag".to_string(), Value::String(emoji.to_string()));
+                }
+            }
+        }
+
+        Ok(())
     }
 }

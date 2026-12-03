@@ -13,6 +13,7 @@ dual-language lookups and parallel batch processing.
 └── crates/
     ├── regeocode/             # library
     │   ├── data/countries.json
+    │   ├── data/emoji_flags.json
     │   └── src/
     │       ├── core.rs        # ReverseGeocoder, Coordinates
     │       ├── config.rs      # INI loader + {{ }} URI templates
@@ -64,8 +65,8 @@ type = geocoding
 
 See [`re-geocode.ini.example`](re-geocode.ini.example) for a complete file.
 Template variables are `latitude`, `longitude`, `apikey`, `lang` and
-`country_code`. An optional `Authorization` key adds an HTTP header, e.g.
-`Authorization = Bearer {{ apikey }}` for RestCountries v5.
+`country_code`. An optional `Authorization` key adds an HTTP header for
+providers that require one (e.g. `Authorization = Bearer {{ apikey }}`).
 
 ## CLI
 
@@ -122,9 +123,9 @@ Written fields:
   `Copyright`
 - `Exif.Image.Copyright`, `Xmp.dc.rights`, `Xmp.plus.CopyrightOwner`
 
-If `country_info` is not configured, fails, or returns no data, the country
-tags are filled from the bundled `countries.json`. The timezone tag requires a
-GeoNames username in the `timezone` section; otherwise it is written empty.
+Country tags are filled from the bundled `countries.json` (no network
+request). The timezone tag requires a GeoNames username in the `timezone`
+section; otherwise it is written empty.
 
 ## Supported adapters
 
@@ -141,10 +142,11 @@ GeoNames username in the `timezone` section; otherwise it is written empty.
 | `tides`        | info      | Tides API                            |
 | `marea_tides`  | info      | Marea tides API                      |
 | `seaweather`   | info      | Stormglass sea weather               |
-| `country_info` | info      | RestCountries v5 (v3.1 + local fallback) |
+| `country_info` | local     | Bundled countries.json (no network)  |
 
 The library additionally ships a local `CountryAdapter` backed by the bundled
-`data/countries.json`.
+`data/countries.json`; `data/emoji_flags.json` adds a `flag_unicode` attribute.
+Country data is based on [mledoze/countries](https://github.com/mledoze/countries).
 
 ## Compatibility notes
 
@@ -158,9 +160,9 @@ The library additionally ships a local `CountryAdapter` backed by the bundled
   nonexistent `attributes` key) and uses the valid IPTC datasets
   `CountryName`/`ProvinceState` instead of `Country`/`State`.
 - The gexiv2 wrapper supports both the pre-0.15 and 0.15+ ABIs.
-- `country_info` understands both the legacy RestCountries v3.1 array and the
-  v5 `data.objects` response. If the request fails, returns no data, or the
-  API key is missing, the core falls back to the bundled `countries.json`.
+- `country_info` / `country` are resolved locally from the bundled
+  `countries.json`; RestCountries is not queried (the legacy v3.1 endpoint is
+  deprecated and v5 is paid). `emoji_flags.json` contributes `flag_unicode`.
 
 ## License
 

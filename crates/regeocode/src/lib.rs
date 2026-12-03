@@ -13,10 +13,9 @@ pub mod http;
 pub mod quota;
 
 pub use adapter::{
-    Adapter, AddressResult, BingAdapter, CountryAdapter, CountryInfoAdapter,
-    GeoNamesTimezoneAdapter, GeoNamesWikipediaAdapter, GoogleAdapter, MareaTidesAdapter,
-    NominatimAdapter, OpenCageAdapter, OpenWeatherAdapter, PollutionAdapter, SeaWeatherAdapter,
-    TidesAdapter,
+    Adapter, AddressResult, BingAdapter, CountryAdapter, GeoNamesTimezoneAdapter,
+    GeoNamesWikipediaAdapter, GoogleAdapter, MareaTidesAdapter, NominatimAdapter, OpenCageAdapter,
+    OpenWeatherAdapter, PollutionAdapter, SeaWeatherAdapter, TidesAdapter,
 };
 pub use config::{ApiConfig, ConfigLoader, Configuration};
 pub use core::{Coordinates, ReverseGeocoder};
