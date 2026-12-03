@@ -78,8 +78,8 @@ cargo run -p regeocode-cli -- --lat 48.137 --lon 11.576 \
 # single provider
 cargo run -p regeocode-cli -- --lat 48.137 --lon 11.576 --api nominatim --lang de
 
-# country lookup (needed for country_info templates)
-cargo run -p regeocode-cli -- --lat 1 --lon 2 --api country_info --country DE
+# country lookup (bundled data, no network)
+cargo run -p regeocode-cli -- --lat 1 --lon 2 --api country --country DE
 
 # demo batch
 cargo run -p regeocode-cli -- --batch --strategy nominatim
@@ -118,7 +118,7 @@ Written fields:
 - `Xmp.dc.title` (from the filename)
 - `Xmp.dc.AddressEnglish`, `Xmp.dc.AddressLocal`, `Xmp.dc.CountryCode`
 - `Xmp.photoshop.Country`, `CountryCode`, `State`, `City`, `Continent`,
-  `Cca2`, `Cca3`, `Capital`, `Timezone`
+  `Cca2`, `Cca3`, `Capital`, `Timezone`, `FlagUnicode`
 - `Iptc.Application2.CountryName`, `ProvinceState`, `City`, `CountryCode`,
   `Copyright`
 - `Exif.Image.Copyright`, `Xmp.dc.rights`, `Xmp.plus.CopyrightOwner`
@@ -142,7 +142,8 @@ section; otherwise it is written empty.
 | `tides`        | info      | Tides API                            |
 | `marea_tides`  | info      | Marea tides API                      |
 | `seaweather`   | info      | Stormglass sea weather               |
-| `country_info` | local     | Bundled countries.json (no network)  |
+| `country`      | local     | Bundled countries.json (no network)  |
+| `country_info` | local     | No-op dummy, empty result (no network) |
 
 The library additionally ships a local `CountryAdapter` backed by the bundled
 `data/countries.json`; `data/emoji_flags.json` adds a `flag_unicode` attribute.
@@ -160,9 +161,9 @@ Country data is based on [mledoze/countries](https://github.com/mledoze/countrie
   nonexistent `attributes` key) and uses the valid IPTC datasets
   `CountryName`/`ProvinceState` instead of `Country`/`State`.
 - The gexiv2 wrapper supports both the pre-0.15 and 0.15+ ABIs.
-- `country_info` / `country` are resolved locally from the bundled
-  `countries.json`; RestCountries is not queried (the legacy v3.1 endpoint is
-  deprecated and v5 is paid). `emoji_flags.json` contributes `flag_unicode`.
+- `country` resolves locally from the bundled `countries.json`;
+  `country_info` is a no-op stub that always returns an empty result. Neither
+  performs a network request. `emoji_flags.json` contributes `flag_unicode`.
 
 ## License
 

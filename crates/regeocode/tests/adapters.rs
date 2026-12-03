@@ -1,9 +1,9 @@
 //! Provider adapter fixture tests (no network access).
 
 use regeocode::{
-    Adapter, BingAdapter, GeoNamesTimezoneAdapter, GeoNamesWikipediaAdapter, GoogleAdapter,
-    MareaTidesAdapter, NominatimAdapter, OpenCageAdapter, OpenWeatherAdapter, PollutionAdapter,
-    SeaWeatherAdapter, TidesAdapter,
+    Adapter, BingAdapter, CountryInfoAdapter, GeoNamesTimezoneAdapter, GeoNamesWikipediaAdapter,
+    GoogleAdapter, MareaTidesAdapter, NominatimAdapter, OpenCageAdapter, OpenWeatherAdapter,
+    PollutionAdapter, SeaWeatherAdapter, TidesAdapter,
 };
 
 fn parse(adapter: &dyn Adapter, body: &str) -> regeocode::AddressResult {
@@ -114,6 +114,17 @@ fn bing_swallows_invalid_json() {
     let result = parse(&BingAdapter, "not json");
     assert!(result.address_english.is_empty());
     assert_eq!(result.raw_json, "not json");
+}
+
+#[test]
+fn country_info_is_a_dummy() {
+    let result = parse(&CountryInfoAdapter, "ignored");
+
+    assert!(result.address_english.is_empty());
+    assert!(result.address_local.is_empty());
+    assert!(result.country_code.is_empty());
+    assert!(result.attributes.is_empty());
+    assert!(result.raw_json.is_empty());
 }
 
 #[test]
@@ -283,6 +294,7 @@ fn adapters_report_their_names() {
     assert_eq!(GoogleAdapter.name(), "google");
     assert_eq!(OpenCageAdapter.name(), "opencage");
     assert_eq!(BingAdapter.name(), "bing");
+    assert_eq!(CountryInfoAdapter.name(), "country_info");
     assert_eq!(TidesAdapter.name(), "tides");
     assert_eq!(MareaTidesAdapter.name(), "marea_tides");
     assert_eq!(OpenWeatherAdapter.name(), "openweather");

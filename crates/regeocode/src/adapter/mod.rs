@@ -12,6 +12,7 @@ use crate::error::Result;
 
 pub mod bing;
 pub mod country;
+pub mod country_info;
 pub mod geonames_timezone;
 pub mod geonames_wikipedia;
 pub mod google;
@@ -25,6 +26,7 @@ pub mod tides;
 
 pub use bing::BingAdapter;
 pub use country::CountryAdapter;
+pub use country_info::CountryInfoAdapter;
 pub use geonames_timezone::GeoNamesTimezoneAdapter;
 pub use geonames_wikipedia::GeoNamesWikipediaAdapter;
 pub use google::GoogleAdapter;

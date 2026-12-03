@@ -11,9 +11,9 @@ use lru::LruCache;
 use rayon::prelude::*;
 use regeocode::{
     Adapter, BingAdapter, ConfigLoader, Configuration, Coordinates, CountryAdapter,
-    GeoNamesTimezoneAdapter, GeoNamesWikipediaAdapter, GoogleAdapter, MareaTidesAdapter,
-    NominatimAdapter, OpenCageAdapter, OpenWeatherAdapter, PollutionAdapter, ReqwestHttpClient,
-    ReverseGeocoder, SeaWeatherAdapter, TidesAdapter,
+    CountryInfoAdapter, GeoNamesTimezoneAdapter, GeoNamesWikipediaAdapter, GoogleAdapter,
+    MareaTidesAdapter, NominatimAdapter, OpenCageAdapter, OpenWeatherAdapter, PollutionAdapter,
+    ReqwestHttpClient, ReverseGeocoder, SeaWeatherAdapter, TidesAdapter,
 };
 use reverse_geo_batch::geo::{collect_images, get_image_timestamp, parse_exif_gps_to_decimal};
 use reverse_geo_batch::gexiv2::{self, Metadata};
@@ -153,6 +153,7 @@ fn all_adapters() -> Vec<Box<dyn Adapter>> {
         Box::new(GoogleAdapter),
         Box::new(OpenCageAdapter),
         Box::new(BingAdapter),
+        Box::new(CountryInfoAdapter),
         Box::new(GeoNamesTimezoneAdapter),
         Box::new(GeoNamesWikipediaAdapter),
         Box::new(OpenWeatherAdapter),
@@ -473,6 +474,10 @@ fn fill_country_tags_from_local(metadata: &Metadata, settings: &Settings, countr
     set_missing(
         "Xmp.photoshop.Capital",
         local.get("capital").and_then(Value::as_str),
+    );
+    set_missing(
+        "Xmp.photoshop.FlagUnicode",
+        local.get("flag_unicode").and_then(Value::as_str),
     );
 }
 

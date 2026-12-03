@@ -54,8 +54,13 @@ type = info
 # Local country data from the bundled countries.json (no network request).
 # The country code comes from --country (CLI) or Coordinates.country_code;
 # API-Key can optionally hold a default country code.
-[country_info]
+[country]
 # API-Key = DE
+Adapter = country
+type = info
+
+# Legacy no-op: always returns an empty result, never hits the network.
+[country_info]
 Adapter = country_info
 type = info
 

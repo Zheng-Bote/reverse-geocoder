@@ -282,15 +282,28 @@ struct PanickingHttpClient;
 
 impl HttpClient for PanickingHttpClient {
     fn get(&self, _url: &str, _timeout: Duration) -> regeocode::Result<HttpResponse> {
-        panic!("country_info must not perform HTTP requests");
+        panic!("country adapters must not perform HTTP requests");
     }
 }
 
-fn country_info_geocoder(temp: &TempDir, api_key: &str) -> ReverseGeocoder {
+fn local_country_geocoder(temp: &TempDir, api_key: &str) -> ReverseGeocoder {
+    let mut config = api_config("country", "");
+    config.adapter = "country".to_string();
+    config.r#type = "info".to_string();
+    config.api_key = api_key.to_string();
+
+    ReverseGeocoder::new(
+        HashMap::from([("country".to_string(), config)]),
+        Vec::<Box<dyn Adapter>>::new(),
+        Box::new(PanickingHttpClient),
+        temp.path().join("quota.json"),
+    )
+}
+
+fn country_info_dummy_geocoder(temp: &TempDir) -> ReverseGeocoder {
     let mut config = api_config("country_info", "");
     config.adapter = "country_info".to_string();
     config.r#type = "info".to_string();
-    config.api_key = api_key.to_string();
 
     ReverseGeocoder::new(
         HashMap::from([("country_info".to_string(), config)]),
@@ -301,12 +314,12 @@ fn country_info_geocoder(temp: &TempDir, api_key: &str) -> ReverseGeocoder {
 }
 
 #[test]
-fn country_info_uses_bundled_data_without_http() {
+fn local_country_uses_bundled_data_without_http() {
     let temp = TempDir::new().unwrap();
-    let geocoder = country_info_geocoder(&temp, "DE");
+    let geocoder = local_country_geocoder(&temp, "DE");
 
     let result = geocoder
-        .reverse_geocode(&Coordinates::new(1.0, 2.0), "country_info", "en")
+        .reverse_geocode(&Coordinates::new(1.0, 2.0), "country", "en")
         .unwrap();
 
     assert_eq!(result.address_local, "Germany");
@@ -319,14 +332,14 @@ fn country_info_uses_bundled_data_without_http() {
 }
 
 #[test]
-fn country_info_can_use_coordinates_country_code() {
+fn local_country_can_use_coordinates_country_code() {
     let temp = TempDir::new().unwrap();
-    let geocoder = country_info_geocoder(&temp, "");
+    let geocoder = local_country_geocoder(&temp, "");
 
     let mut coordinates = Coordinates::new(1.0, 2.0);
     coordinates.country_code = "FR".to_string();
     let result = geocoder
-        .reverse_geocode(&coordinates, "country_info", "en")
+        .reverse_geocode(&coordinates, "country", "en")
         .unwrap();
 
     assert_eq!(result.address_local, "France");
@@ -334,10 +347,33 @@ fn country_info_can_use_coordinates_country_code() {
 }
 
 #[test]
-fn country_info_requires_a_country_code() {
+fn local_country_requires_a_country_code() {
     let temp = TempDir::new().unwrap();
-    let geocoder = country_info_geocoder(&temp, "");
+    let geocoder = local_country_geocoder(&temp, "");
 
-    let result = geocoder.reverse_geocode(&Coordinates::new(1.0, 2.0), "country_info", "en");
+    let result = geocoder.reverse_geocode(&Coordinates::new(1.0, 2.0), "country", "en");
     assert!(matches!(result, Err(Error::Config(_))));
+}
+
+#[test]
+fn country_info_dummy_returns_empty_result() {
+    let temp = TempDir::new().unwrap();
+    let geocoder = country_info_dummy_geocoder(&temp);
+
+    let result = geocoder
+        .reverse_geocode(&Coordinates::new(1.0, 2.0), "country_info", "en")
+        .unwrap();
+
+    assert!(result.address_english.is_empty());
+    assert!(result.address_local.is_empty());
+    assert!(result.country_code.is_empty());
+    assert!(result.attributes.is_empty());
+
+    let json = geocoder
+        .reverse_geocode_json(&Coordinates::new(1.0, 2.0), "country_info", "en")
+        .unwrap();
+    assert_eq!(json["result"]["title"], "");
+    assert_eq!(json["result"]["summary"], "");
+    assert_eq!(json["result"]["country_code"], "");
+    assert!(json["result"]["data"].as_object().unwrap().is_empty());
 }

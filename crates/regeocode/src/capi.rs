@@ -9,9 +9,9 @@ use std::ffi::{c_char, CStr, CString};
 use std::ptr;
 
 use crate::adapter::{
-    Adapter, BingAdapter, GeoNamesTimezoneAdapter, GeoNamesWikipediaAdapter, GoogleAdapter,
-    MareaTidesAdapter, NominatimAdapter, OpenCageAdapter, OpenWeatherAdapter, PollutionAdapter,
-    SeaWeatherAdapter, TidesAdapter,
+    Adapter, BingAdapter, CountryInfoAdapter, GeoNamesTimezoneAdapter, GeoNamesWikipediaAdapter,
+    GoogleAdapter, MareaTidesAdapter, NominatimAdapter, OpenCageAdapter, OpenWeatherAdapter,
+    PollutionAdapter, SeaWeatherAdapter, TidesAdapter,
 };
 use crate::{ConfigLoader, Coordinates, ReqwestHttpClient, ReverseGeocoder};
 
@@ -64,6 +64,7 @@ fn all_adapters() -> Vec<Box<dyn Adapter>> {
         Box::new(GoogleAdapter),
         Box::new(OpenCageAdapter),
         Box::new(BingAdapter),
+        Box::new(CountryInfoAdapter),
         Box::new(GeoNamesTimezoneAdapter),
         Box::new(GeoNamesWikipediaAdapter),
         Box::new(OpenWeatherAdapter),

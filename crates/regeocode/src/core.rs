@@ -123,7 +123,16 @@ impl ReverseGeocoder {
             .get(api_name)
             .ok_or_else(|| Error::UnknownApi(api_name.to_string()))?;
 
-        if config.adapter == "country_info" || config.adapter == "country" {
+        if config.adapter == "country_info" {
+            // The RestCountries API is retired. Keep the adapter name as a
+            // no-op so existing configurations do not fail or hit the network.
+            if let Some(adapter) = self.adapters.get("country_info") {
+                return adapter.parse_response("");
+            }
+            return Ok(AddressResult::default());
+        }
+
+        if config.adapter == "country" {
             return self
                 .local_country_result(config, coordinates)
                 .ok_or_else(|| {
@@ -179,14 +188,14 @@ impl ReverseGeocoder {
         adapter.parse_response(&response.body)
     }
 
-    /// Resolves `country_info` / `country` from the bundled `countries.json`.
-    /// No network request is made: the RestCountries API is no longer used.
+    /// Resolves the `country` adapter from the bundled `countries.json`.
+    /// No network request is made.
     fn local_country_result(
         &self,
         config: &ApiConfig,
         coordinates: &Coordinates,
     ) -> Option<AddressResult> {
-        if config.adapter != "country_info" && config.adapter != "country" {
+        if config.adapter != "country" {
             return None;
         }
 

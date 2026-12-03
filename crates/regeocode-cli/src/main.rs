@@ -5,10 +5,10 @@ use std::process::ExitCode;
 
 use clap::Parser;
 use regeocode::{
-    Adapter, BingAdapter, ConfigLoader, Configuration, Coordinates, GeoNamesTimezoneAdapter,
-    GeoNamesWikipediaAdapter, GoogleAdapter, MareaTidesAdapter, NominatimAdapter, OpenCageAdapter,
-    OpenWeatherAdapter, PollutionAdapter, ReqwestHttpClient, ReverseGeocoder, SeaWeatherAdapter,
-    TidesAdapter,
+    Adapter, BingAdapter, ConfigLoader, Configuration, Coordinates, CountryInfoAdapter,
+    GeoNamesTimezoneAdapter, GeoNamesWikipediaAdapter, GoogleAdapter, MareaTidesAdapter,
+    NominatimAdapter, OpenCageAdapter, OpenWeatherAdapter, PollutionAdapter, ReqwestHttpClient,
+    ReverseGeocoder, SeaWeatherAdapter, TidesAdapter,
 };
 use serde::Serialize;
 use serde_json::Value;
@@ -40,7 +40,7 @@ struct Cli {
     #[arg(long, default_value = "")]
     lang: String,
 
-    /// Country code for templates that need it (e.g. country_info)
+    /// Country code for templates that need it (e.g. country)
     #[arg(long, default_value = "")]
     country: String,
 
@@ -74,6 +74,7 @@ fn all_adapters() -> Vec<Box<dyn Adapter>> {
         Box::new(GoogleAdapter),
         Box::new(OpenCageAdapter),
         Box::new(BingAdapter),
+        Box::new(CountryInfoAdapter),
         Box::new(GeoNamesTimezoneAdapter),
         Box::new(GeoNamesWikipediaAdapter),
         Box::new(OpenWeatherAdapter),
