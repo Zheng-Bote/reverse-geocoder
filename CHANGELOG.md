@@ -2,6 +2,29 @@
 
 All notable changes to the Rust port are documented here.
 
+## [Unreleased]
+
+### Added
+
+- Bundled the GeoNames country table `countryInfo.txt` unchanged in
+  `crates/regeocode/data/` (country information © GeoNames, CC BY 4.0),
+  embedded with `include_str!`; no network access.
+- `regeocode::geonames` lookups: `continent_for_country` and
+  `language_for_country`.
+
+### Changed
+
+- `Xmp.photoshop.Continent` (photo CLI) now uses the GeoNames continent
+  (`AF` → `Africa`, `NA` → `North America`, `SA` → `South America`, …)
+  instead of the `countries.json` region, matching desktop-gallery. The JSON
+  attribute `continents` keeps the `countries.json` region for compatibility.
+- The local language is derived from the GeoNames table: the first, most
+  spoken language with only the primary subtag (`de-CH` → `de`); Chinese keeps
+  its region (`zh-CN`, `zh-TW`). Countries without GeoNames data (e.g. `AQ`)
+  fall back to the legacy table, else `en` (e.g. BE now → `nl`, PL → `pl`,
+  BR → `pt`). `--lang` remains the only value checked against the supported
+  language list.
+
 ## [0.1.0] - 2026-12-03
 
 ### Added

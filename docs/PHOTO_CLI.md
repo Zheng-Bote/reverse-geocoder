@@ -54,7 +54,7 @@ Supported files: `.jpg`, `.jpeg`, `.tif`, `.tiff`, `.png` (case-insensitive).
    `lang="x-default"`).
 3. Read GPS EXIF (`GPSLatitude`/`GPSLongitude` and refs).
 4. If GPS exists: run the English + local reverse geocoding.
-5. Look up country data in the bundled `countries.json`.
+5. Look up country data in the bundled `countries.json` and the GeoNames table.
 6. Optionally fetch the timezone.
 7. Optionally write the copyright.
 8. Save metadata.
@@ -73,7 +73,7 @@ and save still happen.
 | `Xmp.dc.AddressLocal` | Local reverse-geocoding address |
 | `Xmp.dc.CountryCode` | Country code from geocoding |
 
-### Country (bundled `countries.json`)
+### Country (bundled `countries.json` and GeoNames table)
 
 | Field | Source |
 | --- | --- |
@@ -81,7 +81,7 @@ and save still happen.
 | `Xmp.photoshop.Cca2` | `cca2` (upper case) |
 | `Xmp.photoshop.Cca3` | `cca3` |
 | `Xmp.photoshop.Capital` | `capital` |
-| `Xmp.photoshop.Continent` | `region` |
+| `Xmp.photoshop.Continent` | GeoNames continent (`countryInfo.txt`), e.g. `North America` for US |
 | `Xmp.photoshop.FlagUnicode` | `emoji_flags.json` (`emojiUnicode`) |
 | `Xmp.photoshop.CountryCode` | country code from geocoding |
 | `Iptc.Application2.CountryCode` | country code from geocoding |
@@ -119,15 +119,18 @@ The tool reads but does not modify original GPS tags or `DateTimeOriginal`.
 ## Local language
 
 Without `--lang`, the local language is derived from the country code returned
-by the English lookup:
+by the English lookup, using the bundled GeoNames table (`countryInfo.txt`):
 
-- `cn` → `zh-CN`
-- `de`/`at`/`ch` → `de`
-- `fr` → `fr`, `es` → `es`, `jp` → `ja`, … (see `language_from_country`)
+- the first (most spoken) language of the country, primary subtag only:
+  `de-CH` → `de`, `nl-BE` → `nl`, `pt-BR` → `pt`
+- Chinese keeps its region: `zh-CN`, `zh-TW`, `zh-HK`
+- countries the GeoNames table does not cover (e.g. `AQ`) fall back to a small
+  built-in table, and everything else is English (`en`)
 
-With a valid `--lang`, that language is used. Invalid overrides fall back to
-the country mapping. If the local language is English, the English result is
-reused without a second request.
+With a valid `--lang`, that language is used; `--lang` is the only value
+checked against the supported-language list, the GeoNames language is not. If
+the local language is English, the English result is reused without a second
+request.
 
 ## Rename
 
@@ -149,5 +152,9 @@ appended.
 ## Country data
 
 No country API is queried. The country tags come from
-`crates/regeocode/data/countries.json` and `emoji_flags.json`.
-`country_info` is not used by this tool.
+`crates/regeocode/data/countries.json` and `emoji_flags.json`; the continent
+name comes from the GeoNames table `crates/regeocode/data/countryInfo.txt`
+(GeoNames, CC BY 4.0, see the README). The JSON attribute `continents` keeps
+the `countries.json` region for compatibility, while the XMP field
+`Xmp.photoshop.Continent` uses the GeoNames continent. `country_info` is not
+used by this tool.

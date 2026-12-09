@@ -29,8 +29,10 @@ dual-language lookups and parallel batch processing.
     ├── regeocode/             # library
     │   ├── data/countries.json
     │   ├── data/emoji_flags.json
+    │   ├── data/countryInfo.txt  # GeoNames (CC BY 4.0)
     │   └── src/
     │       ├── core.rs        # ReverseGeocoder, Coordinates
+    │       ├── geonames.rs    # bundled GeoNames continent/language lookups
     │       ├── config.rs      # INI loader + {{ }} URI templates
     │       ├── quota.rs       # persistent daily quota
     │       ├── http.rs        # HttpClient trait + reqwest impl
@@ -143,16 +145,18 @@ Written fields:
   `Copyright`
 - `Exif.Image.Copyright`, `Xmp.dc.rights`, `Xmp.plus.CopyrightOwner`
 
-Country tags are filled from the bundled `countries.json` (no network
-request). The timezone tag requires a GeoNames username in the `timezone`
-section; otherwise it is written empty.
+Country tags are filled from the bundled country data (no network
+request); `Xmp.photoshop.Continent` uses the GeoNames continent (e.g.
+`North America` for US). The timezone tag requires a GeoNames username in the
+`timezone` section; otherwise it is written empty.
 
 ## Dual-language results
 
 For `type = geocoding`, the library performs an English lookup first and then a
-local-language lookup based on the returned country code (e.g. `cn` → `zh-CN`).
-The existing fields stay compatible, and the JSON additionally contains full
-`english` and `local` objects:
+local-language lookup derived from the returned country code with the bundled
+GeoNames table (e.g. `cn` → `zh-CN`, `be` → `nl`). The existing fields stay
+compatible, and the JSON additionally contains full `english` and `local`
+objects:
 
 ```json
 {
@@ -210,6 +214,10 @@ mirrors `english` and no redundant second request is made. See
 The library additionally ships a local `CountryAdapter` backed by the bundled
 `data/countries.json`; `data/emoji_flags.json` adds a `flag_unicode` attribute.
 Country data is based on [mledoze/countries](https://github.com/mledoze/countries).
+The continent name and the local language come from the GeoNames country table
+`data/countryInfo.txt` (country information © GeoNames, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/),
+source: <https://download.geonames.org/export/dump/countryInfo.txt>), the same
+table desktop-gallery uses, so both tools write identical values.
 
 ## Compatibility notes
 
@@ -230,6 +238,11 @@ Country data is based on [mledoze/countries](https://github.com/mledoze/countrie
 - Geocoding JSON keeps the legacy fields and adds `meta.languages` plus full
   `result.english` / `result.local` objects. The photo CLI writes the local
   state/city/country to `StateLocal`/`CityLocal`/`CountryLocal`.
+- `Xmp.photoshop.Continent` uses the GeoNames continent (`North America`,
+  `South America`, …), matching desktop-gallery; the JSON attribute
+  `continents` keeps the `countries.json` region for compatibility. The local
+  language is derived from the GeoNames table (primary subtag; Chinese keeps
+  its region), e.g. BE → `nl`, PL → `pl`, BR → `pt`.
 
 ## License
 
