@@ -218,6 +218,8 @@ The continent name and the local language come from the GeoNames country table
 `data/countryInfo.txt` (country information © GeoNames, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/),
 source: <https://download.geonames.org/export/dump/countryInfo.txt>), the same
 table desktop-gallery uses, so both tools write identical values.
+The bundled copy is kept byte-identical (CRLF) and pinned by SHA-256
+`79f8f59ea01cbb40438bf1856dd6c2ff201f03f8fc72d0530b2646aaf603ef04`.
 
 ## Compatibility notes
 

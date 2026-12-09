@@ -113,7 +113,7 @@ fn normalise_language(tag: &str) -> String {
     }
 }
 
-/// Portion of a language tag before the first `-`, lower-cased.
+/// Portion of a language tag before the first `-`.
 fn primary_subtag(tag: &str) -> &str {
     match tag.find('-') {
         Some(position) => &tag[..position],
