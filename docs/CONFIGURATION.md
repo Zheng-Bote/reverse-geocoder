@@ -146,6 +146,8 @@ example.
   capital, region, flags).
 - `crates/regeocode/data/emoji_flags.json` — emoji and Unicode regional
   indicator sequences, exposed as `flag_unicode`.
+- `crates/regeocode/data/countryInfo.txt` — GeoNames country info (CC BY 4.0),
+  embedded with `include_str!`; provides the continent and local language.
 
 The private `data/` directory at the repository root is gitignored and is not
 needed to build or run the project.
