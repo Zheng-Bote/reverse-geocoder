@@ -9,6 +9,7 @@ pub mod capi;
 pub mod config;
 pub mod core;
 pub mod error;
+pub mod geonames;
 pub mod http;
 pub mod quota;
 

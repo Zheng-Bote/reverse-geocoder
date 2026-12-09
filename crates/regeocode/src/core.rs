@@ -9,6 +9,7 @@ use serde_json::{json, Map, Value};
 use crate::adapter::{Adapter, AddressResult, CountryAdapter};
 use crate::config::{render_uri, ApiConfig, Configuration};
 use crate::error::{Error, Result};
+use crate::geonames;
 use crate::http::HttpClient;
 use crate::quota::QuotaManager;
 
@@ -21,7 +22,23 @@ fn is_valid_language(language: &str) -> bool {
     VALID_LANGUAGES.contains(&language)
 }
 
-fn language_from_country(country_code: &str) -> &'static str {
+/// Local language for a country code.
+///
+/// The bundled GeoNames table (`data/countryInfo.txt`) provides the first,
+/// most spoken language of a country: only the primary subtag is used
+/// (`de-CH` -> `de`), Chinese keeps its region (`zh-CN`, `zh-TW`). Codes the
+/// GeoNames table does not cover (e.g. `AQ`) fall back to the legacy table,
+/// and everything else is English.
+fn language_from_country(country_code: &str) -> String {
+    match geonames::language_for_country(country_code) {
+        Some(language) => language.to_string(),
+        None => legacy_language_from_country(country_code).to_string(),
+    }
+}
+
+/// Legacy fixed language table, kept as a fallback for countries the GeoNames
+/// table does not cover.
+fn legacy_language_from_country(country_code: &str) -> &'static str {
     match country_code.to_lowercase().as_str() {
         "de" | "at" | "ch" => "de",
         "ae" | "sa" | "eg" => "ar",
@@ -326,7 +343,7 @@ impl ReverseGeocoder {
         let local_language = if !user_language.is_empty() && is_valid_language(user_language) {
             user_language.to_string()
         } else if !english.country_code.is_empty() {
-            language_from_country(&english.country_code).to_string()
+            language_from_country(&english.country_code)
         } else {
             "en".to_string()
         };

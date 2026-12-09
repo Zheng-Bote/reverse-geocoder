@@ -1,0 +1,2 @@
+# Keep the bundled GeoNames table byte-identical (CRLF, SHA-256 pinned in the README).
+crates/regeocode/data/countryInfo.txt -text
