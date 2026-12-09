@@ -79,8 +79,12 @@ For `type = geocoding`, `reverse_geocode_json` performs two lookups:
 2. **Local**:
    - a valid `--lang` override is used as-is; or
    - the language is derived from the country code returned by the English
-     lookup (`cn` → `zh-CN`, `de` → `de`, …); otherwise
-   - the English result is reused.
+     lookup, using the bundled GeoNames table
+     (`crates/regeocode/data/countryInfo.txt`): the first (most spoken)
+     language, primary subtag only (`de-CH` → `de`, `nl-BE` → `nl`), except
+     Chinese, which keeps its region (`zh-CN`, `zh-TW`);
+   - countries the GeoNames table does not cover (e.g. `AQ`) fall back to the
+     legacy built-in table, then to `en`.
 
 If the local language is `en` (or no country code is available), the second
 request is skipped and `result.local` mirrors `result.english`.
@@ -162,7 +166,9 @@ implementation (`geocoder_new`, `geocoder_free`, `geocoder_lookup`,
 - reads GPS EXIF with a minimal gexiv2 FFI wrapper (supports gexiv2 < 0.15 and
   ≥ 0.15),
 - reverse-geocodes each photo with the library,
-- writes XMP/IPTC/EXIF fields,
+- writes XMP/IPTC/EXIF fields (`Xmp.photoshop.Continent` comes from the
+  GeoNames continent code, while the JSON attribute `continents` still mirrors
+  the `countries.json` region),
 - optionally renames files and writes a copyright,
 - processes folders in parallel with `rayon` and an LRU cache.
 

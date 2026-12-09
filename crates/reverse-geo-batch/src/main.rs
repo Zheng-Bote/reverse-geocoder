@@ -10,7 +10,7 @@ use clap::Parser;
 use lru::LruCache;
 use rayon::prelude::*;
 use regeocode::{
-    Adapter, BingAdapter, ConfigLoader, Configuration, Coordinates, CountryAdapter,
+    geonames, Adapter, BingAdapter, ConfigLoader, Configuration, Coordinates, CountryAdapter,
     CountryInfoAdapter, GeoNamesTimezoneAdapter, GeoNamesWikipediaAdapter, GoogleAdapter,
     MareaTidesAdapter, NominatimAdapter, OpenCageAdapter, OpenWeatherAdapter, PollutionAdapter,
     ReqwestHttpClient, ReverseGeocoder, SeaWeatherAdapter, TidesAdapter,
@@ -336,8 +336,9 @@ fn process_image_file(path: &Path, settings: &Settings) {
                         set_tag(&metadata, "Iptc.Application2.CountryCode", &country_code);
                         set_tag(&metadata, "Xmp.photoshop.CountryCode", &country_code);
 
-                        // Country tags come from the bundled countries.json;
-                        // no network request is made.
+                        // Country tags come from the bundled country data
+                        // (countries.json plus the GeoNames table); no network
+                        // request is made.
                         fill_country_tags_from_local(&metadata, settings, &country_code);
                     }
 
@@ -467,6 +468,13 @@ fn set_tag(metadata: &Metadata, tag: &str, value: &str) {
     }
 }
 
+/// Continent value for `Xmp.photoshop.Continent`. Deliberately resolves through
+/// the GeoNames table, so US yields "North America" and not the countries.json
+/// region "Americas" (parity with desktop-gallery).
+fn continent_tag_value(country_code: &str) -> Option<&'static str> {
+    geonames::continent_for_country(country_code)
+}
+
 fn fill_country_tags_from_local(metadata: &Metadata, settings: &Settings, country_code: &str) {
     let local = settings.country.get_country(country_code);
     if local
@@ -487,10 +495,10 @@ fn fill_country_tags_from_local(metadata: &Metadata, settings: &Settings, countr
 
     let uppercase_code = country_code.to_uppercase();
 
-    set_missing(
-        "Xmp.photoshop.Continent",
-        local.get("region").and_then(Value::as_str),
-    );
+    // The continent name comes from the GeoNames table (countryInfo.txt),
+    // matching desktop-gallery: e.g. "North America" for US, not the
+    // countries.json region ("Americas").
+    set_missing("Xmp.photoshop.Continent", continent_tag_value(country_code));
     set_missing(
         "Xmp.photoshop.Country",
         local.get("name.common").and_then(Value::as_str),
@@ -554,7 +562,9 @@ fn display_file_name(path: &Path) -> String {
 
 #[cfg(test)]
 mod tests {
-    use super::parse_list;
+    use super::{continent_tag_value, parse_list};
+    use regeocode::CountryAdapter;
+    use serde_json::Value;
 
     #[test]
     fn parses_priority_lists() {
@@ -563,5 +573,18 @@ mod tests {
             vec!["opencage", "nominatim", "google"]
         );
         assert!(parse_list(" , ").is_empty());
+    }
+
+    #[test]
+    fn continent_tag_uses_geonames_not_countries_json_region() {
+        let country = CountryAdapter::embedded().expect("embedded country data loads");
+        assert_eq!(
+            country
+                .get_country("US")
+                .get("region")
+                .and_then(Value::as_str),
+            Some("Americas")
+        );
+        assert_eq!(continent_tag_value("US"), Some("North America"));
     }
 }
